@@ -14,7 +14,8 @@
     "db:pull": "bash scripts/drizzle.sh pull",
     "db:studio": "bash scripts/drizzle.sh studio",
     "api:generate": "tsx --tsconfig tsconfig.json src/_internal/scripts/generate-api.ts",
-    "test:api": "bash scripts/test-api.sh"
+    "test:api": "bash scripts/test-api.sh",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.68.0",
@@ -62,7 +63,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.22.9",
-    "@babel/eslint-parser": "^7.11.0",
+    "@eslint/js": "^9.0.0",
     "@types/aws-lambda": "^8.10.155",
     "@types/compression": "^1.7.2",
     "@types/cors": "^2.8.19",
@@ -81,22 +82,12 @@
     "@types/url-join": "^4.0.3",
     "@types/uuid": "^9.0.2",
     "@types/ws": "^8.5.13",
-    "@typescript-eslint/eslint-plugin": "^6.2.1",
-    "@typescript-eslint/parser": "^6.2.1",
     "babel-register": "^6.26.0",
     "class-transformer": "^0.5.1",
     "cpx2": "^2.0.0",
     "drizzle-kit": "^0.31.0",
     "esbuild": "^0.18.17",
-    "eslint": "^8.46.0",
-    "eslint-config-airbnb-base": "^15.0.0",
-    "eslint-config-prettier": "^8.9.0",
-    "eslint-config-standard": "^17.1.0",
-    "eslint-plugin-import": "^2.28.0",
-    "eslint-plugin-node": "^11.1.0",
-    "eslint-plugin-prettier": "^5.0.0",
-    "eslint-plugin-promise": "^6.1.1",
-    "eslint-plugin-security": "^1.7.1",
+    "eslint": "^9.0.0",
     "husky": "^8.0.3",
     "nodemon": "^3.0.1",
     "prettier": "^3.0.0",
@@ -110,6 +101,7 @@
     "tsup": "^8.5.0",
     "tsx": "^3.12.7",
     "typescript": "^5.1.6",
+    "typescript-eslint": "^8.0.0",
     "vitest": "^3.2.4"
   }
 }
