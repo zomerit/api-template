@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "version": "v1.16",
+  "released": "2026-07-02",
+  "title": "Automated API Testing Infrastructure",
+  "summary": "The template now includes a built-in automated testing system that spins up a clean environment, runs checks against your live API, and tears itself down — making it easier to catch regressions before they reach users.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "New automated API testing runs against a live server with fresh data every time"
+    },
+    {
+      "kind": "feature",
+      "text": "Test data is seeded fresh each run, so results are consistent and reliable"
+    },
+    {
+      "kind": "improvement",
+      "text": "Testing infrastructure is faster and more lightweight than before"
+    }
+  ],
+  "breaking": []
+}
