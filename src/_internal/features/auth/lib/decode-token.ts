@@ -15,7 +15,6 @@ export async function decodeToken(issuer: string, authTimeTolerance: number, tok
   const key = keys[header.kid]
   assert(key, 'claim made for unknown kid')
 
-  // @ts-ignore
   const claim = (await verifyPromised(token, key.pem)) as Claim
   logger.silly('claim:' + JSON.stringify(claim))
 

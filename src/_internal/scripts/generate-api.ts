@@ -98,7 +98,7 @@ async function loadSpec(yamlPath: string): Promise<{
     : []
 
   // Merge included docs into main (paths + components + tags + servers)
-  let spec = { ...main }
+  const spec = { ...main }
   delete spec['x-include']
 
   for (const inc of includes) {

@@ -22,7 +22,7 @@ export default async (req: GetAuthorizeUrlRequest): Promise<GetAuthorizeUrlRespo
   assert(config.oidc, 'OIDC is not initialized, configuration init is missing!')
   const url = config.oidc.client.authorizationUrl({
     scope: config.oidc.scopes,
-    state: state,
+    state,
     redirect_uri: config.oidc.loginCallbackUrl,
     // nonce,
     // code_challenge,

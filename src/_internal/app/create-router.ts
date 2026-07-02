@@ -95,7 +95,6 @@ export function createRouter(openapi: OpenAPI.Document) {
         return
       }
 
-      // @ts-ignore
       const handler = handlers[operationId]
       if (typeof handler !== 'function') {
         if (!res.headersSent) {

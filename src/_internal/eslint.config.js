@@ -1,7 +1,16 @@
 import js from '@eslint/js'
+import tseslint from 'typescript-eslint'
+
+const unusedVarsOptions = {
+  argsIgnorePattern: '^_',
+  caughtErrorsIgnorePattern: '^_|^err(or)?$',
+  varsIgnorePattern: '^_',
+}
 
 export default [
+  { ignores: ['node_modules/**', 'dist/**', 'src/generated/**', 'db/**'] },
   js.configs.recommended,
+  ...tseslint.configs.recommended,
   {
     languageOptions: {
       ecmaVersion: 2022,
@@ -23,45 +32,35 @@ export default [
         setImmediate: 'readonly',
         clearImmediate: 'readonly',
         fetch: 'readonly',
-        // Jest globals
-        describe: 'readonly',
-        it: 'readonly',
-        test: 'readonly',
-        expect: 'readonly',
-        beforeEach: 'readonly',
-        afterEach: 'readonly',
-        beforeAll: 'readonly',
-        afterAll: 'readonly',
-        jest: 'readonly',
       },
     },
     rules: {
-      'no-unused-vars': [
-        'error',
-        {
-          argsIgnorePattern: '^_',
-          caughtErrorsIgnorePattern: '^_|error|err',
-          varsIgnorePattern: '^_',
-        },
-      ],
+      'no-unused-vars': ['error', unusedVarsOptions],
+      'no-empty': ['error', { allowEmptyCatch: true }],
       'no-console': 'off',
       'prefer-const': 'error',
       'no-var': 'error',
       'object-shorthand': 'error',
       'prefer-arrow-callback': 'error',
       'arrow-spacing': 'error',
-      'no-duplicate-imports': 'error',
+      'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
       'no-useless-rename': 'error',
       'rest-spread-spacing': 'error',
       'template-curly-spacing': 'error',
     },
-    ignores: ['node_modules/**', 'dist/**'],
   },
   {
-    files: ['**/*.test.js', '**/*.spec.js'],
+    files: ['**/*.ts'],
+    rules: {
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', unusedVarsOptions],
+      '@typescript-eslint/no-explicit-any': 'warn',
+    },
+  },
+  {
+    files: ['**/*.{test,spec}.{js,ts}'],
     languageOptions: {
       globals: {
-        // Jest globals for test files
         describe: 'readonly',
         it: 'readonly',
         test: 'readonly',
@@ -70,7 +69,7 @@ export default [
         afterEach: 'readonly',
         beforeAll: 'readonly',
         afterAll: 'readonly',
-        jest: 'readonly',
+        vi: 'readonly',
       },
     },
   },

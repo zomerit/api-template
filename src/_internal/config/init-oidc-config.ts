@@ -45,7 +45,7 @@ export async function initOidcConfig(ssmParams: Record<string, string>, homePage
       client_secret: clientSecret,
       redirect_uris: [loginCallbackUrl],
       response_types: ['code'],
-      scopes: scopes,
+      scopes,
       id_token_signed_response_alg: 'RS256',
       token_endpoint_auth_method: 'client_secret_basic',
     })
