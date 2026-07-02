@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "version": "v1.5",
+  "released": "2026-06-03",
+  "title": "Smarter Setup and Database Fix",
+  "summary": "This update lets you exclude specific files when setting up a new app from the template, and fixes a database client generation error that could break your app.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Exclude specific files from being copied during new app setup"
+    },
+    {
+      "kind": "fix",
+      "text": "Database client now generates correctly, preventing potential app startup failures"
+    }
+  ],
+  "breaking": []
+}

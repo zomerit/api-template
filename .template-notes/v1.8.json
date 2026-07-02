@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.8",
+  "released": "2026-06-16",
+  "title": "More Reliable Version Detection",
+  "summary": "The template now more accurately identifies and reports its own version number when setting up a new app.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Template version is now correctly detected in more setup scenarios"
+    }
+  ],
+  "breaking": []
+}

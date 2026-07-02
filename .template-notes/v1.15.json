@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "version": "v1.15",
+  "released": "2026-06-29",
+  "title": "Webhook Support and Config Fixes",
+  "summary": "This update adds support for secure webhook integrations, lets apps register custom API routes, and improves warnings when configuration is missing or misconfigured.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Apps can now receive and verify secure webhooks from external services"
+    },
+    {
+      "kind": "feature",
+      "text": "Teams can add custom API routes without modifying the core template"
+    },
+    {
+      "kind": "improvement",
+      "text": "A clear warning now appears when cloud configuration parameters cannot be found"
+    },
+    {
+      "kind": "breaking",
+      "text": "The HAS_SSM_PARAMS environment variable is now required and must be explicitly set"
+    }
+  ],
+  "breaking": [
+    "HAS_SSM_PARAMS must now be explicitly set in your environment configuration (true or false). Previously it defaulted to false if omitted. Apps that do not set this variable will fail to start after upgrading."
+  ]
+}

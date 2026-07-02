@@ -1,0 +1,151 @@
+import { loadSsmParams } from '@internal/utils/load-ssm-params' // Import directly to avoid circular dependency
+import {
+  SSM_PARAM__OIDC_ISSUER,
+  SSM_PARAM_CORS_ALLOWED_ORIGINS,
+  SSM_PARAM_DB_HOST,
+  SSM_PARAM_DB_NAME,
+  SSM_PARAM_DB_PASS,
+  SSM_PARAM_DB_PORT,
+  SSM_PARAM_DB_USER,
+  SSM_PARAM_DOMAIN_NAME,
+  SSM_PARAM_TOKEN_SECRET,
+} from '@/constants'
+import Joi from 'joi'
+import { Client } from 'openid-client'
+import { initOidcConfig } from './init-oidc-config'
+
+export type ConfigBase = {
+  port: number
+  env: string
+  region: string
+  ssmParams: Record<string, string>
+  runningOnLambda: boolean
+  projectName: string
+  homePageUrl: string
+  corsAllowedOrigins: string
+  apiTextBodySizeLimit: string
+  authTokenSecret: string
+  serverTimeZone: number
+  databaseUrl: string
+  cloudWatchLogPath: string
+  httpRequestTimeout: number
+
+  oidc: {
+    issuer: string
+    clientId: string
+    clientSecret: string
+    scopes: string
+    loginCallbackUrl: string
+    authTimeTolerance: number
+    client: Client
+  }
+
+  swagger: {
+    title: string
+    path: string
+    explorer: boolean
+    customCss: string
+  }
+
+  logging: {
+    logApiRequest: boolean
+    logApiResponse: boolean
+    excludedPaths: string[]
+  }
+}
+
+type EnvVars = {
+  PROJECT_NAME: string
+  AWS_REGION: string
+  NODE_ENV: string
+  PORT?: number
+  API_ROUTE_PREFIX?: string
+  HOME_PAGE_URL?: string
+  DATABASE_URL?: string
+  TOKEN_SECRET?: string
+} & NodeJS.ProcessEnv
+
+export type BaseConfigContext = {
+  config: ConfigBase
+  envVars: EnvVars
+  ssmParams: Record<string, string>
+  prefix: string
+}
+
+const envVarsSchema = Joi.object()
+  .keys({
+    PROJECT_NAME: Joi.string().required(),
+    AWS_REGION: Joi.string().required(),
+    NODE_ENV: Joi.string().required(),
+    PORT: Joi.number(),
+    HOME_PAGE_URL: Joi.string(),
+    DATABASE_URL: Joi.string(),
+    TOKEN_SECRET: Joi.string(),
+    HAS_SSM_PARAMS: Joi.boolean().required(),
+  })
+  .unknown()
+
+export async function initBaseConfig(): Promise<BaseConfigContext> {
+  const { value: envVars, error } = envVarsSchema.prefs({ errors: { label: 'key' } }).validate(process.env)
+
+  if (error) {
+    throw new Error(`Config validation error: ${error.message}`)
+  }
+
+  const hasSsmParams = envVars.HAS_SSM_PARAMS
+  const env = envVars.NODE_ENV
+  const region = envVars.AWS_REGION
+  const prefix = `/${envVars.PROJECT_NAME}-${env}`
+  const runningOnLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME // AWS Lambda function name is set in the Lambda environment.
+
+  const ssmParams = hasSsmParams ? await loadSsmParams(region, prefix) : ({} as Record<string, string>)
+
+  const config: ConfigBase = {
+    port: +envVars.PORT || 3000,
+    env,
+    region,
+    ssmParams,
+    runningOnLambda,
+    projectName: envVars.PROJECT_NAME,
+    // Single public domain for web/api/ws routed by CloudFront (e.g. https://web.sapilon.com).
+    // Backward compatible with the legacy SSM param `home-page-url`.
+    homePageUrl: envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ssmParams['home-page-url'],
+    corsAllowedOrigins: ssmParams[SSM_PARAM_CORS_ALLOWED_ORIGINS],
+    apiTextBodySizeLimit: '1mb',
+    authTokenSecret: envVars.TOKEN_SECRET || ssmParams[SSM_PARAM_TOKEN_SECRET],
+    serverTimeZone: 0, // GMT+0
+    databaseUrl: envVars.DATABASE_URL || '',
+    httpRequestTimeout: 10 * 60_000,
+    swagger: {
+      title: 'API Docs',
+      path: '/api-docs',
+      explorer: true,
+      customCss: '',
+    },
+    logging: {
+      logApiRequest: true,
+      logApiResponse: true,
+      excludedPaths: ['/health'],
+    },
+    cloudWatchLogPath: `${prefix}-api:app`,
+
+    oidc: null,
+  }
+
+  if (!envVars.DATABASE_URL && ssmParams[SSM_PARAM_DB_HOST]) {
+    config.databaseUrl = `postgresql://${ssmParams[SSM_PARAM_DB_USER]}:${ssmParams[SSM_PARAM_DB_PASS]}@${
+      ssmParams[SSM_PARAM_DB_HOST]
+    }:${ssmParams[SSM_PARAM_DB_PORT]}/${ssmParams[SSM_PARAM_DB_NAME]}?sslmode=no-verify`
+  }
+
+  if (ssmParams[SSM_PARAM__OIDC_ISSUER]) {
+    config.oidc = await initOidcConfig(ssmParams, config.homePageUrl)
+  }
+
+  return {
+    config,
+    envVars,
+    ssmParams,
+    prefix,
+  }
+}

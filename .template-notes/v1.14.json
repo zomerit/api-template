@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.14",
+  "released": "2026-06-29",
+  "title": "AI Assistant Guidance Included",
+  "summary": "The AI assistant configuration file is now included when you sync the template, giving your app access to built-in guidance automatically.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "AI assistant guidance is now automatically included when syncing the template"
+    }
+  ],
+  "breaking": []
+}

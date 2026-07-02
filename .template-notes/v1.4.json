@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "version": "v1.4",
+  "released": "2026-06-03",
+  "title": "Pre-Release Health Check Tool",
+  "summary": "This update adds an automated check script that verifies your API is working correctly before each release.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "New pre-release check automatically verifies your API is healthy before publishing"
+    },
+    {
+      "kind": "improvement",
+      "text": "WebSocket command handling is simplified and more reliable"
+    },
+    {
+      "kind": "fix",
+      "text": "Startup banner no longer clutters server logs"
+    }
+  ],
+  "breaking": []
+}

@@ -1,0 +1,13 @@
+{
+  "extends": "./src/_internal/tsconfig.base.json",
+  "compilerOptions": {
+    // overrides if needed
+    "baseUrl": ".",
+
+    "paths": {
+      "@internal/*": ["./src/_internal/*"],
+      "@/*": ["src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "package.json"]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.3",
+  "released": "2026-06-03",
+  "title": "Improved Template Maintenance Tracking",
+  "summary": "This update adds internal bookkeeping so the template team can more reliably keep your app's foundation up to date with the latest improvements.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Template updates will now be applied more consistently and reliably over time."
+    }
+  ],
+  "breaking": []
+}

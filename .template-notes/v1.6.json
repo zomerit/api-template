@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "version": "v1.6",
+  "released": "2026-06-13",
+  "title": "Smarter Login Redirects",
+  "summary": "After logging in, users are now sent back to the app they came from, and the underlying database tooling has been upgraded for better reliability.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Users are now returned to the correct app after logging in"
+    },
+    {
+      "kind": "improvement",
+      "text": "Database layer upgraded for improved stability and clearer error messages"
+    }
+  ],
+  "breaking": [
+    "The database tooling has changed from Prisma to Drizzle. Any custom database queries your team added using Prisma syntax must be rewritten before deploying this update. Contact your developer to review any customisations made to database-related files."
+  ]
+}

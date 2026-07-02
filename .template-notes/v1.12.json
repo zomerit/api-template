@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.12",
+  "released": "2026-06-27",
+  "title": "Internal Documentation and Cleanup",
+  "summary": "This update adds internal developer guidance for building APIs consistently, with no changes to app functionality or structure visible to product owners.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Developers now have clearer standards for building and extending your app's backend."
+    }
+  ],
+  "breaking": []
+}

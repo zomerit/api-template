@@ -1,0 +1,109 @@
+openapi: 3.0.0
+info:
+  title: Service API
+  description: API description
+  version: '1.0'
+  contact: {}
+
+x-include:
+  - src/_internal/openapi.yaml
+
+paths:
+  /account:
+    get:
+      operationId: account/get-account
+      security:
+        - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - email
+                  - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  firstName:
+                    type: string
+                  lastName:
+                    type: string
+                  photo:
+                    type: string
+                    nullable: true
+                  email:
+                    type: string
+                  title:
+                    type: string
+      tags:
+        - Account
+
+    patch:
+      operationId: account/update-account
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountUpdateArgs'
+
+  /account/{accountId}:
+    delete:
+      operationId: account/delete-account
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Account
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    AccountUpdateArgs:
+      type: object
+      properties:
+        birthDate:
+          type: string
+          format: date
+        firstName:
+          type: string
+        lastName:
+          type: string
+        mobile:
+          type: string
+        photo:
+          type: string
+          format: uri

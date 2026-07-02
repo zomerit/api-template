@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.1",
+  "released": "2026-06-03",
+  "title": "Cleaner App Setup Process",
+  "summary": "The initial app setup no longer drops extra files outside your app folder, keeping your workspace tidier.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Setup no longer places an unneeded upgrade script outside your app folder"
+    }
+  ],
+  "breaking": []
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.13",
+  "released": "2026-06-29",
+  "title": "Cleaner Internal Documentation",
+  "summary": "This update tidies up the internal developer guidelines to be more concise and consistent, with no changes to how your app behaves.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Internal coding guidelines are now shorter and easier to scan"
+    }
+  ],
+  "breaking": []
+}

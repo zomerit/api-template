@@ -1,0 +1,219 @@
+import packageJson from '@/../package.json'
+import { createRouter } from '@/app'
+import { config } from '@/config'
+import { ENVIRONMENT_DEVELOPMENT, ORIGIN_HEADER_VALUE } from '@/constants'
+import { HttpStatus, openapi } from '@/generated'
+import { authMiddleware } from '@internal/features/auth/lib/auth-middleware'
+import compression from 'compression'
+import cors from 'cors'
+import express, { NextFunction, Request, Response } from 'express'
+import { middleware as OpenApiValidator } from 'express-openapi-validator'
+import rateLimit from 'express-rate-limit'
+import helmet from 'helmet'
+import morgan from 'morgan'
+import sourceMapSupport from 'source-map-support'
+import swaggerUi from 'swagger-ui-express'
+import { logger } from './logger'
+
+export type CreateAppOptions = {
+  registerApiRoutes?: (router: express.Router) => void | Promise<void>
+}
+
+export async function createApp(options: CreateAppOptions = {}): Promise<express.Application> {
+  logger.info(`Starting API server [${packageJson.version}] ...`)
+
+  if (config.databaseUrl) {
+    try {
+      // Warm up the connection pool (Drizzle is lazy; this forces the first connection).
+      const { db } = await import('@/app') // Dynamic import to make sure config is initialized before using db
+      await db.execute('select 1')
+      logger.info('Database connection established!')
+    } catch (error: any) {
+      const message = error?.message || String(error)
+      if (message.includes('ECONNREFUSED') || message.includes('connect ECONNREFUSED')) {
+        logger.error(
+          '❌ Database connection failed (ECONNREFUSED)\n\n' +
+            'PostgreSQL is not running. To fix:\n' +
+            '  1. Start PostgreSQL: cd database && docker-compose up -d\n' +
+            '  2. Verify connection: docker ps | grep postgres\n\n' +
+            `Database URL: ${config.databaseUrl}`
+        )
+      } else if (message.includes('authentication failed') || message.includes('FATAL')) {
+        logger.error(
+          '❌ Database authentication failed\n\n' +
+            `Database URL: ${config.databaseUrl}\n\n` +
+            'Check that the credentials in your .env file match the database setup.'
+        )
+      } else {
+        logger.error(`❌ Database connection failed: ${message}`)
+      }
+      throw error
+    }
+  }
+
+  const app = express()
+  const apiRouter = express.Router()
+
+  // ⭐ REQUIRED when running behind API Gateway or CloudFront
+  app.set('trust proxy', 1)
+
+  // ───────────────────────────────────────────────
+  // 1️⃣ Setup (source maps, JSON parsing, compression)
+  // ───────────────────────────────────────────────
+  sourceMapSupport.install({ handleUncaughtExceptions: true })
+  app.disable('x-powered-by') // Hide Express fingerprint
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Origin', ORIGIN_HEADER_VALUE)
+    next()
+  })
+  // Capture the raw request bytes alongside the parsed body so signature-verified webhook routes
+  // (e.g. the GitHub App webhook) can recompute an HMAC over the exact payload. The buffer is
+  // already held during parsing — this just keeps a reference, no extra copy or behaviour change.
+  app.use(
+    express.json({
+      limit: '5mb',
+      verify: (req: Request, _res, buf) => {
+        ;(req as Request & { rawBody?: Buffer }).rawBody = buf
+      },
+    })
+  )
+  app.use(express.urlencoded({ extended: true }))
+  app.use(compression())
+
+  // ───────────────────────────────────────────────
+  // 2️⃣ Logging — place *before* CORS & auth to capture full traffic
+  // ───────────────────────────────────────────────
+  app.use(
+    morgan(
+      (tokens, req, res) => {
+        const msg = [
+          `→ [${tokens.method(req, res)}] ${tokens.url(req, res)}`,
+          `${tokens.status(req, res)} - ${tokens['response-time'](req, res)} ms`,
+          `(${req.ip})`,
+        ].join(' ')
+        logger.debug(msg)
+        return ''
+      },
+      {
+        skip: (req) => {
+          return config.logging?.excludedPaths?.includes(req.path) ?? false
+        },
+      }
+    )
+  )
+
+  // ───────────────────────────────────────────────
+  // 3️⃣ Security headers — must run *before* routes
+  // ───────────────────────────────────────────────
+  app.use(helmet())
+  app.use(
+    rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: config.env === ENVIRONMENT_DEVELOPMENT ? 10000 : 100, // limit each IP to 100 requests per windowMs
+    })
+  )
+
+  // ───────────────────────────────────────────────
+  // 4️⃣ CORS — apply early, before any route or auth
+  // ───────────────────────────────────────────────
+  app.use(
+    cors({
+      origin: config.corsAllowedOrigins || '*',
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    })
+  )
+
+  // ───────────────────────────────────────────────
+  // 5️⃣ Authentication — after parsing, before validation
+  // ───────────────────────────────────────────────
+  apiRouter.use(authMiddleware(openapi, config.authTokenSecret) as any)
+
+  // ───────────────────────────────────────────────
+  // 5️⃣.5 Streaming (SSE) routes — outside the OpenAPI contract, before the
+  // validator and the generated catch-all router. They authenticate themselves.
+  // ───────────────────────────────────────────────
+  const { registerStreamingRoutes } = await import('@/app/streaming-routes')
+  registerStreamingRoutes(apiRouter)
+
+  const { registerIconRoutes } = await import('@/app/icon-routes')
+  registerIconRoutes(apiRouter)
+
+  await options.registerApiRoutes?.(apiRouter)
+
+  // ───────────────────────────────────────────────
+  // 6️⃣ Validation — before routes
+  // ───────────────────────────────────────────────
+  apiRouter.use(
+    OpenApiValidator({
+      apiSpec: openapi as any,
+      validateRequests: true,
+      validateResponses: false,
+      ignoreUndocumented: true,
+    })
+  )
+
+  // ───────────────────────────────────────────────
+  // 7️⃣ Swagger UI — served *after* security but before routes
+  // ───────────────────────────────────────────────
+  if (config.swagger.explorer) {
+    app.use(
+      config.swagger.path,
+      swaggerUi.serve,
+      swaggerUi.setup(openapi, {
+        explorer: config.swagger.explorer ?? true,
+        customSiteTitle: config.swagger.title,
+        customCss: config.swagger.customCss,
+      })
+    )
+  }
+
+  // ───────────────────────────────────────────────
+  // 8️⃣ Dynamic Routes
+  // ───────────────────────────────────────────────
+  const router = createRouter(openapi)
+  apiRouter.use(router)
+
+  // ───────────────────────────────────────────────
+  // 8️⃣.5 Preview routes — serve a project's built web/dist and trigger
+  // preview builds. Outside the OpenAPI contract and mounted on the root app,
+  // *before* apiRouter, so the public `/preview/*` and undocumented
+  // `/api/preview/*` paths take priority over the generated catch-all.
+  // ───────────────────────────────────────────────
+  const { registerPreviewRoutes } = await import('@/app/preview-routes')
+  registerPreviewRoutes(app)
+
+  app.use(apiRouter)
+
+  // ───────────────────────────────────────────────
+  // 9️⃣ 404 Not Found handler (before error handler)
+  // ───────────────────────────────────────────────
+  app.use((_req: Request, res: Response) => {
+    if (!res.headersSent) {
+      logger.warn(`404 - Route not found: ${_req.method} ${_req.path}`)
+      res.status(HttpStatus.NOT_FOUND).json({
+        success: false,
+        status: HttpStatus.NOT_FOUND,
+        message: `Route not found: ${_req.method} ${_req.path}`,
+      })
+    }
+  })
+
+  // ───────────────────────────────────────────────
+  // 🔟 Error handling (always last)
+  // ───────────────────────────────────────────────
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    const status = err.status || HttpStatus.INTERNAL_SERVER_ERROR
+    logger.error('❌ Unhandled error:', err)
+    if (!res.headersSent) {
+      res.status(status).json({
+        success: false,
+        status,
+        message: err.message ?? 'Internal server error',
+        ...(config.env === ENVIRONMENT_DEVELOPMENT && { stack: err.stack }),
+      })
+    }
+  })
+
+  return app
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "version": "v1.9",
+  "released": "2026-06-20",
+  "title": "Streaming, Previews, and Cleaner Infrastructure",
+  "summary": "This update adds real-time streaming and app preview capabilities, replaces WebSocket-based activity with a simpler job system, and fixes a bug that could break API type generation.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Live streaming updates can now be pushed to users in real time"
+    },
+    {
+      "kind": "feature",
+      "text": "App previews can now be served and triggered directly from the API"
+    },
+    {
+      "kind": "feature",
+      "text": "Background jobs are now handled more reliably via a dedicated event system"
+    },
+    {
+      "kind": "improvement",
+      "text": "WebSocket infrastructure removed in favour of simpler, more stable streaming"
+    },
+    {
+      "kind": "fix",
+      "text": "API type generation no longer fails due to a misconfigured build setting"
+    }
+  ],
+  "breaking": [
+    "WebSocket support has been removed. Any app code that relied on the WebSocket activity stream or the handleActivityCommand config hook must be updated to use the new streaming or jobs system."
+  ]
+}

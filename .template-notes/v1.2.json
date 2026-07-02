@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.2",
+  "released": "2026-06-03",
+  "title": "Stability and Build Improvements",
+  "summary": "This update improves the reliability of the build process by adding automatic type checks before each build, reducing the chance of errors reaching production.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Build process now automatically checks for errors before packaging your app"
+    }
+  ],
+  "breaking": []
+}

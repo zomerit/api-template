@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "v1.11",
+  "released": "2026-06-24",
+  "title": "Internal Cleanup and Housekeeping",
+  "summary": "This update removes unused internal developer files that had no impact on your app.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Removed leftover internal files to keep the template clean and tidy"
+    }
+  ],
+  "breaking": []
+}
