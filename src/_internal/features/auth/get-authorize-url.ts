@@ -16,7 +16,7 @@ export default async (req: GetAuthorizeUrlRequest): Promise<GetAuthorizeUrlRespo
   // const nonce = generators.nonce()
 
   // Pack the caller's return origin into `state` so the callback can route the user
-  // back to the app that started login (web, web-project, web-backoffice, …).
+  // back to the app that started login (default web app or any).
   const state = encodeAuthState(req.params.back)
 
   assert(config.oidc, 'OIDC is not initialized, configuration init is missing!')

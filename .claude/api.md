@@ -77,14 +77,40 @@ Per template, the script: aborts on uncommitted changes; skips if HEAD is alread
 
 ---
 
+## Email (RFC 0046)
+
+To send transactional email (verification, notifications, receipts) from a feature, call
+`sendEmail` from `_internal/features/email` — **never** add SMTP credentials, `nodemailer`,
+or a third-party ESP SDK (Resend, Postmark, SendGrid). The transport (log in Build, real SES
+in Rehearsal/Live) is platform-owned and selected automatically; feature code only composes
+the message.
+
+```ts
+import { sendEmail } from '@/features/email'
+
+await sendEmail({
+  to: user.email,
+  subject: 'Welcome to the app',
+  html: '<p>Thanks for signing up.</p>',
+})
+```
+
+Recipients are limited outside Live: the Build sandbox has no SES access (sends are logged,
+not delivered) and Rehearsal can only deliver to the project owner's verified address (SES
+sandbox mode) — surface this in the app's UX copy where relevant (e.g. "check hasn't gone
+Live yet" messaging for test invites). Not a marketing/bulk tool — a per-day send quota is
+enforced in the plugin itself.
+
+---
+
 ## Testing (RFC 0039)
 
 Tests are **keyed to features by path** — never by annotation or registry:
 
-| Layer                    | Lives at                                       | Runs with                                     |
-| ------------------------ | ---------------------------------------------- | --------------------------------------------- |
-| **unit** (`lib/` logic)  | `src/features/<name>/lib/<fn>.test.ts`         | `npm test` (vitest, node only)                |
-| **api** (the workhorse)  | `src/features/<name>/tests/<case>.test.ts`     | `npm run test:api` (live api + fresh test DB) |
+| Layer                   | Lives at                                   | Runs with                                     |
+| ----------------------- | ------------------------------------------ | --------------------------------------------- |
+| **unit** (`lib/` logic) | `src/features/<name>/lib/<fn>.test.ts`     | `npm test` (vitest, node only)                |
+| **api** (the workhorse) | `src/features/<name>/tests/<case>.test.ts` | `npm run test:api` (live api + fresh test DB) |
 
 **api-layer tests are contract tests.** Each endpoint declared in the feature's
 `openapi.yaml` gets assertions for: status codes, response shape, **authorization**

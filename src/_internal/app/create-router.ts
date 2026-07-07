@@ -12,23 +12,36 @@ export function createRouter(openapi: OpenAPI.Document) {
   const SUPPORTED_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
 
   // Precompute path matchers once for performance
-  const matchers = Object.entries(openapi.paths || {}).flatMap(([apiPath, item]) =>
-    SUPPORTED_METHODS.filter((method) => item?.[method])
-      .map((method) => {
-        try {
-          return {
-            method,
-            apiPath,
-            operationId: item?.[method]?.operationId,
-            matcher: match(apiPath.replace(/{([^}]+)}/g, ':$1')), // convert OpenApi path to Express path
+  const matchers = Object.entries(openapi.paths || {})
+    .flatMap(([apiPath, item]) =>
+      SUPPORTED_METHODS.filter((method) => item?.[method])
+        .map((method) => {
+          try {
+            return {
+              method,
+              apiPath,
+              operationId: item?.[method]?.operationId,
+              matcher: match(apiPath.replace(/{([^}]+)}/g, ':$1')), // convert OpenApi path to Express path
+            }
+          } catch (error) {
+            console.error(`Error creating matcher for path: ${apiPath}`, error)
+            return null
           }
-        } catch (error) {
-          console.error(`Error creating matcher for path: ${apiPath}`, error)
-          return null
-        }
-      })
-      .filter((matcher): matcher is NonNullable<typeof matcher> => matcher !== null)
-  )
+        })
+        .filter((matcher): matcher is NonNullable<typeof matcher> => matcher !== null)
+    )
+    .sort((a, b) => {
+      // Static segments must match before path params ("/addon/public-export" vs "/addon/{id}") —
+      // declaration order in the merged spec is not a reliable contract.
+      const sa = a.apiPath.split('/')
+      const sb = b.apiPath.split('/')
+      for (let i = 0; i < Math.max(sa.length, sb.length); i++) {
+        const pa = sa[i]?.startsWith('{') ? 1 : 0
+        const pb = sb[i]?.startsWith('{') ? 1 : 0
+        if (pa !== pb) return pa - pb
+      }
+      return 0
+    })
 
   function findPath(method: string, requestPath: string) {
     const m = method.toLowerCase()

@@ -8,6 +8,13 @@
       "when": 1781384521834,
       "tag": "0000_flaky_elektra",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1783090314879,
+      "tag": "0001_green_thena",
+      "breakpoints": true
     }
   ]
 }

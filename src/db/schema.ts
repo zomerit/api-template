@@ -18,3 +18,19 @@ export const accounts = pgTable(
 )
 
 export type Account = typeof accounts.$inferSelect
+
+// One row per sendEmail() call — powers the per-day quota check and, in the Build
+// sandbox (no SES access), doubles as the log transport's delivery record (RFC 0046 §5).
+export const emailSendLog = pgTable('email_send_log', {
+  id: uuid()
+    .default(sql`gen_uuid_v7()`)
+    .primaryKey()
+    .notNull(),
+  to: varchar().notNull(),
+  subject: varchar().notNull(),
+  transport: varchar().notNull(), // 'log' | 'ses'
+  messageId: varchar(),
+  sentAt: timestamp({ mode: 'date' }).defaultNow().notNull(),
+})
+
+export type EmailSendLog = typeof emailSendLog.$inferSelect

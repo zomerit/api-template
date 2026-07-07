@@ -5,7 +5,7 @@
  * `/auth/authorize-url`. Cognito only round-trips the opaque `state` param, so we
  * pack `back` into `state` here and recover it in the callback to decide which app
  * origin to send the user back to. Without this, every login lands on the single
- * `homePageUrl`, regardless of which app (e.g. web-project, web-backoffice) started it.
+ * `homePageUrl`, regardless of which app (e.g. web) started it.
  */
 
 /** Pack a CSRF nonce and the optional return origin into the OIDC `state` value. */
