@@ -49,7 +49,7 @@ Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, sna
 
 ## Template sync
 
-`api/`, `web/`, and the workspace root are bootstrapped from `api-template`, `web-template`, and `workspace-template`, each versioned with annotated git tags (`v1.0`, `v1.1`, …).
+`api/`, `web/`, and the workspace root are bootstrapped from `api-template`, `web-template`, and `workspace-template`, each versioned with annotated git tags (`v1.0`, `v1.1`, …). The template repos live **beside** the sapilon checkout at `~/Develop/templates/` — deliberately outside the monorepo, so npm treats them as standalone packages (inside the workspace, hoisted `node_modules` masked missing dependencies).
 
 **Bootstrap** a new project (from inside the template repo): `./bootstrap.sh <target-dir>` — copies tracked files honouring `.templateignore` and writes `<target-dir>/.base-version` (the base tag/SHA `upgrade.sh` diffs from).
 
@@ -58,9 +58,9 @@ Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, sna
 **Upgrade** an existing project — 3-way merge of template changes:
 
 ```bash
-~/templates/api-template/upgrade.sh api/ ~/templates/api-template v1.2
-~/templates/web-template/upgrade.sh web/ ~/templates/web-template v1.2
-~/templates/workspace-template/upgrade.sh . ~/templates/workspace-template v1.2
+~/Develop/templates/api-template/upgrade.sh api/ ~/Develop/templates/api-template v1.2
+~/Develop/templates/web-template/upgrade.sh web/ ~/Develop/templates/web-template v1.2
+~/Develop/templates/workspace-template/upgrade.sh . ~/Develop/templates/workspace-template v1.2
 ```
 
 Rules: `_internal/` is taken wholesale (never merged); added files copied only if absent (no overwrite); modified files 3-way-merged via `git merge-file` (conflicts left in-place, printed as `CONFLICT: <file>`); deleted files removed; `.templateignore` files skipped. Resolve conflicts and commit after.
@@ -68,61 +68,9 @@ Rules: `_internal/` is taken wholesale (never merged); added files copied only i
 **Release** a new template version (from the sapilon repo root):
 
 ```bash
-bash templates/release-templates.sh                # all three, bump patch
-bash templates/release-templates.sh --api-only     # also --web-only / --workspace-only
-bash templates/release-templates.sh --skip-check   # skip the smoke test
+bash scripts/release-templates.sh                # all three, bump patch
+bash scripts/release-templates.sh --api-only     # also --web-only / --workspace-only
+bash scripts/release-templates.sh --skip-check   # skip the smoke test
 ```
 
-Per template, the script: aborts on uncommitted changes; skips if HEAD is already tagged; runs `scripts/smoke.sh` (build + dev-server check) unless `--skip-check`; auto-increments the patch from the latest `v<major>.<minor>` tag (`v1.3 → v1.4`); creates an annotated tag and pushes commit + tag to `origin`.
-
----
-
-## Email (RFC 0046)
-
-To send transactional email (verification, notifications, receipts) from a feature, call
-`sendEmail` from `_internal/features/email` — **never** add SMTP credentials, `nodemailer`,
-or a third-party ESP SDK (Resend, Postmark, SendGrid). The transport (log in Build, real SES
-in Rehearsal/Live) is platform-owned and selected automatically; feature code only composes
-the message.
-
-```ts
-import { sendEmail } from '@/features/email'
-
-await sendEmail({
-  to: user.email,
-  subject: 'Welcome to the app',
-  html: '<p>Thanks for signing up.</p>',
-})
-```
-
-Recipients are limited outside Live: the Build sandbox has no SES access (sends are logged,
-not delivered) and Rehearsal can only deliver to the project owner's verified address (SES
-sandbox mode) — surface this in the app's UX copy where relevant (e.g. "check hasn't gone
-Live yet" messaging for test invites). Not a marketing/bulk tool — a per-day send quota is
-enforced in the plugin itself.
-
----
-
-## Testing (RFC 0039)
-
-Tests are **keyed to features by path** — never by annotation or registry:
-
-| Layer                   | Lives at                                   | Runs with                                     |
-| ----------------------- | ------------------------------------------ | --------------------------------------------- |
-| **unit** (`lib/` logic) | `src/features/<name>/lib/<fn>.test.ts`     | `npm test` (vitest, node only)                |
-| **api** (the workhorse) | `src/features/<name>/tests/<case>.test.ts` | `npm run test:api` (live api + fresh test DB) |
-
-**api-layer tests are contract tests.** Each endpoint declared in the feature's
-`openapi.yaml` gets assertions for: status codes, response shape, **authorization**
-(another user's resources must 404/403), and input validation. Hit the live server with
-`fetch` against `process.env.TEST_BASE_URL` — never import handlers directly.
-
-**Deterministic data.** `npm run test:api` (`scripts/test-api.sh`) creates a fresh
-`test_*` database, applies the schema from scratch, runs `scripts/seed-test.ts`, and
-drops the database afterwards. Tests rely only on seeded rows; when a feature's tests
-need data, **extend `seedFeatures()` in `scripts/seed-test.ts` in the same change** —
-never assume rows a user's working database happens to contain, and never write tests
-that depend on execution order.
-
-**When you edit a feature that has tests, leave them green** — run the feature's unit +
-api tests before finishing the turn.
+Templates are resolved at `../templates/` relative to the sapilon root (override with `TEMPLATES_ROOT=`). Per template, the script: aborts on uncommitted changes; syncs the convention doc from sapilon `.claude/` into the template's `.claude/` (web.md / api.md / agent.md) and commits it if changed; skips if HEAD is already tagged; runs `scripts/smoke.sh` unless `--skip-check` (web-template's smoke additionally does an **isolated** `npm ci` + build from a `git archive` of HEAD in a temp dir, catching deps missing from the template's own `package.json`/lock); auto-increments the patch from the latest `v<major>.<minor>` tag (`v1.3 → v1.4`); creates an annotated tag and pushes commit + tag to `origin`.
