@@ -3,30 +3,30 @@
  * Do not make direct changes to the file.
  */
 
-import get_account from '../features/account/get-account'
-import update_account from '../features/account/update-account'
-import delete_account from '../features/account/delete-account'
-import get_version from '../_internal/features/general/get-version'
-import get_health from '../_internal/features/general/get-health'
-import get_favicon from '../_internal/features/general/get-favicon'
-import get_default from '../_internal/features/general/get-default'
-import session from '../_internal/features/auth/session'
-import get_authorize_url from '../_internal/features/auth/get-authorize-url'
-import logout from '../_internal/features/auth/logout'
-import callback from '../_internal/features/auth/callback'
-import test from '../_internal/features/auth/test'
+import get_account from "../features/account/get-account";
+import update_account from "../features/account/update-account";
+import delete_account from "../features/account/delete-account";
+import get_version from "../_internal/features/general/get-version";
+import get_health from "../_internal/features/general/get-health";
+import get_favicon from "../_internal/features/general/get-favicon";
+import get_default from "../_internal/features/general/get-default";
+import session from "../_internal/features/auth/session";
+import get_authorize_url from "../_internal/features/auth/get-authorize-url";
+import logout from "../_internal/features/auth/logout";
+import callback from "../_internal/features/auth/callback";
+import test from "../_internal/features/auth/test";
 
 export const handlers = {
-  'account/get-account': get_account,
-  'account/update-account': update_account,
-  'account/delete-account': delete_account,
-  'general/get-version': get_version,
-  'general/get-health': get_health,
-  'general/get-favicon': get_favicon,
-  'general/get-default': get_default,
-  'auth/session': session,
-  'auth/get-authorize-url': get_authorize_url,
-  'auth/logout': logout,
-  'auth/callback': callback,
-  'auth/test': test,
-}
+  "account/get-account": get_account,
+  "account/update-account": update_account,
+  "account/delete-account": delete_account,
+  "general/get-version": get_version,
+  "general/get-health": get_health,
+  "general/get-favicon": get_favicon,
+  "general/get-default": get_default,
+  "auth/session": session,
+  "auth/get-authorize-url": get_authorize_url,
+  "auth/logout": logout,
+  "auth/callback": callback,
+  "auth/test": test,
+};

@@ -3,20 +3,20 @@
  * Do not make direct changes to the file.
  */
 
-import { OpenAPI } from 'openapi-types'
+import { OpenAPI } from "openapi-types";
 
 export const openapi = {
-  openapi: '3.0.0',
+  openapi: "3.0.0",
   info: {
-    title: 'Service API',
-    description: 'API description',
-    version: '1.0',
+    title: "Service API",
+    description: "API description",
+    version: "1.0",
     contact: {},
   },
   paths: {
-    '/api/account': {
+    "/api/account": {
       get: {
-        operationId: 'account/get-account',
+        operationId: "account/get-account",
         security: [
           {
             bearerAuth: [],
@@ -24,33 +24,33 @@ export const openapi = {
         ],
         parameters: [],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
             content: {
-              'application/json': {
+              "application/json": {
                 schema: {
-                  type: 'object',
-                  required: ['email', 'id'],
+                  type: "object",
+                  required: ["email", "id"],
                   properties: {
                     id: {
-                      type: 'string',
-                      format: 'uuid',
+                      type: "string",
+                      format: "uuid",
                     },
                     firstName: {
-                      type: 'string',
+                      type: "string",
                     },
                     lastName: {
-                      type: 'string',
+                      type: "string",
                     },
                     photo: {
-                      type: 'string',
+                      type: "string",
                       nullable: true,
                     },
                     email: {
-                      type: 'string',
+                      type: "string",
                     },
                     title: {
-                      type: 'string',
+                      type: "string",
                     },
                   },
                 },
@@ -58,10 +58,10 @@ export const openapi = {
             },
           },
         },
-        tags: ['Account'],
+        tags: ["Account"],
       },
       patch: {
-        operationId: 'account/update-account',
+        operationId: "account/update-account",
         security: [
           {
             bearerAuth: [],
@@ -69,36 +69,36 @@ export const openapi = {
         ],
         parameters: [
           {
-            name: 'id',
+            name: "id",
             required: true,
-            in: 'path',
+            in: "path",
             schema: {
-              type: 'string',
-              format: 'uuid',
+              type: "string",
+              format: "uuid",
             },
           },
         ],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
           },
         },
-        tags: ['Account'],
+        tags: ["Account"],
         requestBody: {
           required: true,
           content: {
-            'application/json': {
+            "application/json": {
               schema: {
-                $ref: '#/components/schemas/AccountUpdateArgs',
+                $ref: "#/components/schemas/AccountUpdateArgs",
               },
             },
           },
         },
       },
     },
-    '/api/account/{accountId}': {
+    "/api/account/{accountId}": {
       delete: {
-        operationId: 'account/delete-account',
+        operationId: "account/delete-account",
         security: [
           {
             bearerAuth: [],
@@ -106,45 +106,45 @@ export const openapi = {
         ],
         parameters: [
           {
-            name: 'accountId',
-            in: 'path',
+            name: "accountId",
+            in: "path",
             required: true,
             schema: {
-              type: 'string',
-              format: 'uuid',
+              type: "string",
+              format: "uuid",
             },
           },
         ],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
           },
         },
-        tags: ['Account'],
+        tags: ["Account"],
       },
     },
-    '/api/version': {
+    "/api/version": {
       get: {
-        operationId: 'general/get-version',
+        operationId: "general/get-version",
         security: [],
         parameters: [],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
             content: {
-              'application/json': {
+              "application/json": {
                 schema: {
-                  type: 'object',
-                  required: ['version'],
+                  type: "object",
+                  required: ["version"],
                   properties: {
                     version: {
-                      type: 'string',
+                      type: "string",
                     },
                     commit: {
-                      type: 'string',
+                      type: "string",
                     },
                     buildDate: {
-                      type: 'string',
+                      type: "string",
                     },
                   },
                 },
@@ -152,25 +152,25 @@ export const openapi = {
             },
           },
         },
-        tags: ['General'],
+        tags: ["General"],
       },
     },
-    '/api/health': {
+    "/api/health": {
       get: {
-        operationId: 'general/get-health',
+        operationId: "general/get-health",
         security: [],
         parameters: [],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
             content: {
-              'application/json': {
+              "application/json": {
                 schema: {
-                  type: 'object',
-                  required: ['status'],
+                  type: "object",
+                  required: ["status"],
                   properties: {
                     status: {
-                      type: 'string',
+                      type: "string",
                     },
                   },
                 },
@@ -178,50 +178,50 @@ export const openapi = {
             },
           },
         },
-        tags: ['General'],
+        tags: ["General"],
       },
     },
-    '/api/favicon.ico': {
+    "/api/favicon.ico": {
       get: {
-        operationId: 'general/get-favicon',
+        operationId: "general/get-favicon",
         security: [],
         parameters: [],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
           },
         },
-        tags: ['General'],
+        tags: ["General"],
       },
     },
-    '/api/': {
+    "/api/": {
       get: {
-        operationId: 'general/get-default',
+        operationId: "general/get-default",
         security: [],
         parameters: [],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
           },
         },
-        tags: ['General'],
+        tags: ["General"],
       },
     },
-    '/api/auth/session': {
+    "/api/auth/session": {
       post: {
-        operationId: 'auth/session',
+        operationId: "auth/session",
         security: [],
         responses: {
-          '200': {
-            description: '',
+          "200": {
+            description: "",
             content: {
-              'application/json': {
+              "application/json": {
                 schema: {
-                  type: 'object',
-                  required: ['token'],
+                  type: "object",
+                  required: ["token"],
                   properties: {
                     token: {
-                      type: 'string',
+                      type: "string",
                     },
                   },
                 },
@@ -229,17 +229,17 @@ export const openapi = {
             },
           },
         },
-        tags: ['Auth'],
+        tags: ["Auth"],
         requestBody: {
           required: true,
           content: {
-            'application/json': {
+            "application/json": {
               schema: {
-                type: 'object',
-                required: ['sid'],
+                type: "object",
+                required: ["sid"],
                 properties: {
                   sid: {
-                    type: 'string',
+                    type: "string",
                   },
                 },
               },
@@ -248,31 +248,31 @@ export const openapi = {
         },
       },
     },
-    '/api/auth/authorize-url': {
+    "/api/auth/authorize-url": {
       get: {
-        operationId: 'auth/get-authorize-url',
+        operationId: "auth/get-authorize-url",
         security: [],
         parameters: [
           {
-            name: 'back',
-            in: 'query',
+            name: "back",
+            in: "query",
             required: false,
             schema: {
-              type: 'string',
+              type: "string",
             },
           },
         ],
         responses: {
-          '200': {
-            description: 'Get authorize URL',
+          "200": {
+            description: "Get authorize URL",
             content: {
-              'application/json': {
+              "application/json": {
                 schema: {
-                  type: 'object',
-                  required: ['authorizeUrl'],
+                  type: "object",
+                  required: ["authorizeUrl"],
                   properties: {
                     authorizeUrl: {
-                      type: 'string',
+                      type: "string",
                     },
                   },
                 },
@@ -280,28 +280,28 @@ export const openapi = {
             },
           },
         },
-        tags: ['Auth'],
+        tags: ["Auth"],
       },
     },
-    '/api/auth/logout': {
+    "/api/auth/logout": {
       post: {
-        operationId: 'auth/logout',
+        operationId: "auth/logout",
         security: [
           {
             bearerAuth: [],
           },
         ],
         responses: {
-          '200': {
-            description: 'Logout user',
+          "200": {
+            description: "Logout user",
             content: {
-              'application/json': {
+              "application/json": {
                 schema: {
-                  type: 'object',
-                  required: ['redirectUrl'],
+                  type: "object",
+                  required: ["redirectUrl"],
                   properties: {
                     redirectUrl: {
-                      type: 'string',
+                      type: "string",
                     },
                   },
                 },
@@ -309,61 +309,61 @@ export const openapi = {
             },
           },
         },
-        tags: ['Auth'],
+        tags: ["Auth"],
       },
     },
-    '/api/auth/callback': {
+    "/api/auth/callback": {
       get: {
-        operationId: 'auth/callback',
+        operationId: "auth/callback",
         security: [],
         parameters: [
           {
-            name: 'code',
-            in: 'query',
+            name: "code",
+            in: "query",
             required: true,
             schema: {
-              type: 'string',
+              type: "string",
             },
           },
           {
-            name: 'state',
-            in: 'query',
+            name: "state",
+            in: "query",
             required: true,
             allowReserved: true,
             schema: {
-              type: 'string',
+              type: "string",
             },
           },
         ],
         responses: {
-          '302': {
-            description: 'Redirect after successful authentication',
+          "302": {
+            description: "Redirect after successful authentication",
           },
         },
-        tags: ['Auth'],
+        tags: ["Auth"],
       },
     },
-    '/api/auth/test': {
+    "/api/auth/test": {
       post: {
-        operationId: 'auth/test',
+        operationId: "auth/test",
         security: [],
         responses: {
-          '200': {
-            description: 'Test authentication',
+          "200": {
+            description: "Test authentication",
           },
         },
-        tags: ['Auth'],
+        tags: ["Auth"],
         requestBody: {
           required: true,
           content: {
-            'application/json': {
+            "application/json": {
               schema: {
-                type: 'object',
-                required: ['email'],
+                type: "object",
+                required: ["email"],
                 properties: {
                   email: {
-                    type: 'string',
-                    format: 'email',
+                    type: "string",
+                    format: "email",
                   },
                 },
               },
@@ -376,31 +376,31 @@ export const openapi = {
   components: {
     securitySchemes: {
       bearerAuth: {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
       },
     },
     schemas: {
       AccountUpdateArgs: {
-        type: 'object',
+        type: "object",
         properties: {
           birthDate: {
-            type: 'string',
-            format: 'date',
+            type: "string",
+            format: "date",
           },
           firstName: {
-            type: 'string',
+            type: "string",
           },
           lastName: {
-            type: 'string',
+            type: "string",
           },
           mobile: {
-            type: 'string',
+            type: "string",
           },
           photo: {
-            type: 'string',
-            format: 'uri',
+            type: "string",
+            format: "uri",
           },
         },
       },
@@ -408,4 +408,4 @@ export const openapi = {
   },
   tags: [],
   servers: [],
-} as unknown as OpenAPI.Document
+} as unknown as OpenAPI.Document;
