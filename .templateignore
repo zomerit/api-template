@@ -6,6 +6,5 @@ src/features/command/*
 src/features/jobs/*
 src/features/user-context/*
 src/core/activity-command-handler.ts
-src/constants/figlet.ts
 scripts/*
 .template-notes/*

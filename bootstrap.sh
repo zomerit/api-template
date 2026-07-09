@@ -37,9 +37,17 @@ git -C "$TMPL" ls-files | while IFS= read -r f; do
   cp "$TMPL/$f" "$TARGET/$f"
 done
 
-# Create .env from the sample if it doesn't already exist
+# Create .env from the sample if it doesn't already exist, pointing the default local
+# DATABASE_URL at a per-project role + database named after the project key (the bootstrap
+# folder name, e.g. my-app-a1b2c3d4). Override the derived key by exporting PROJECT_KEY.
 if [[ ! -f "$TARGET/.env" && -f "$TMPL/.env.sample" ]]; then
   cp "$TMPL/.env.sample" "$TARGET/.env"
+  PROJECT_KEY="${PROJECT_KEY:-$(basename "$(cd "$TARGET/.." && pwd)")}"
+  if [[ -n "$PROJECT_KEY" && "$PROJECT_KEY" != "/" ]]; then
+    # Rewrite both the role and the database in postgresql://app:123@host:port/app.
+    sed -i.bak -E "s#(DATABASE_URL=postgresql://)app(:[^@]*@[^/]*/)app#\1${PROJECT_KEY}\2${PROJECT_KEY}#" "$TARGET/.env"
+    rm -f "$TARGET/.env.bak"
+  fi
 fi
 
 # Record version so upgrade.sh can diff from this point
