@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v1.21",
+  "released": "2026-07-09",
+  "impact": "visible",
+  "title": "Automatic Database Setup Per Project",
+  "summary": "When setting up a new app, the database connection is now automatically configured to match your specific project, so you no longer need to manually update database settings after bootstrapping.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "New apps automatically get a database connection tailored to their project name"
+    },
+    {
+      "kind": "improvement",
+      "text": "You can override the project name by setting a variable before running setup"
+    }
+  ],
+  "breaking": []
+}
