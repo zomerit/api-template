@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.0",
+  "released": "2026-07-10",
+  "impact": "internal",
+  "title": "Stability and Tooling Improvements",
+  "summary": "This update improves how the login flow handles missing configuration and refines internal tooling for managing database structure and template releases.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Login no longer crashes with a confusing error when auth service is not set up"
+    },
+    {
+      "kind": "improvement",
+      "text": "Missing auth configuration now returns a clear, readable error message to users"
+    },
+    {
+      "kind": "improvement",
+      "text": "Internal rules added for classifying and protecting sensitive data in the database"
+    }
+  ],
+  "breaking": []
+}
