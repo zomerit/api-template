@@ -31,7 +31,7 @@ export function createRouter(openapi: OpenAPI.Document) {
         .filter((matcher): matcher is NonNullable<typeof matcher> => matcher !== null)
     )
     .sort((a, b) => {
-      // Static segments must match before path params ("/addon/public-export" vs "/addon/{id}") —
+      // Static segments must match before path params ("/pack/public-export" vs "/pack/{id}") —
       // declaration order in the merged spec is not a reliable contract.
       const sa = a.apiPath.split('/')
       const sb = b.apiPath.split('/')
