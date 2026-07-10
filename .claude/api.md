@@ -45,6 +45,23 @@ Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, sna
 
 **Enums:** Postgres enum types are **PascalCase** (`OrgSize`, `TaskStatus`). New enums follow the same casing — `casing: 'snake_case'` applies to column names only, not enums.
 
+## Database — the data manifest
+
+Every table needs a classification in `api/db/data-manifest.json`, updated in the **same commit** as the migration that adds the table (RFC 0056). Format:
+
+```json
+{ "version": 1, "tables": { "<table>": { "class": "reference|content|transactional|system", "parent": "<table>", "sensitive": ["<column>", ...] } } }
+```
+
+- `reference` — lookups, config, catalogs the app needs to function.
+- `content` — user-authored content worth keeping (pages, media, products).
+- `transactional` — operational records (orders, messages, events, logs).
+- `system` — journals, sessions, caches, derived/generated data (never migrated between environments).
+
+Flag columns holding confidential unencrypted material (emails, national IDs, payment details, health data) under `sensitive`. A copied class (`reference`/`content`) must never depend via FK on a skipped class (`transactional`/`system`) — reclassify one side rather than leaving the edge.
+
+Never key an app table on the Cognito `sub` claim — it changes across environments. Keep an app-local `users` table with its own UUID primary key, `sub` as a mapped/updatable column.
+
 ---
 
 ## Template sync
@@ -65,12 +82,14 @@ Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, sna
 
 Rules: `_internal/` is taken wholesale (never merged); added files copied only if absent (no overwrite); modified files 3-way-merged via `git merge-file` (conflicts left in-place, printed as `CONFLICT: <file>`); deleted files removed; `.templateignore` files skipped. Resolve conflicts and commit after.
 
-**Release** a new template version (from the sapilon repo root):
+**Release** a new **platform** version (from the sapilon repo root). Versioning is **lockstep**: the three templates share one version. Each release computes a single unified tag — `max(latest tag across the three) + 1` minor, starting the unified stream at `v2.0` (a deliberate break from the old per-repo `v1.x` streams) — and tags **all three** repos with it.
 
 ```bash
-bash scripts/release-templates.sh                # all three, bump patch
-bash scripts/release-templates.sh --api-only     # also --web-only / --workspace-only
+bash scripts/release-templates.sh                # release the platform (one version, all three)
 bash scripts/release-templates.sh --skip-check   # skip the smoke test
+bash scripts/release-templates.sh --impact internal  # override release-notes impact
 ```
 
-Templates are resolved at `../templates/` relative to the sapilon root (override with `TEMPLATES_ROOT=`). Per template, the script: aborts on uncommitted changes; syncs the convention doc from sapilon `.claude/` into the template's `.claude/` (web.md / api.md / agent.md) and commits it if changed; skips if HEAD is already tagged; runs `scripts/smoke.sh` unless `--skip-check` (web-template's smoke additionally does an **isolated** `npm ci` + build from a `git archive` of HEAD in a temp dir, catching deps missing from the template's own `package.json`/lock); auto-increments the patch from the latest `v<major>.<minor>` tag (`v1.3 → v1.4`); creates an annotated tag and pushes commit + tag to `origin`.
+The `--api-only` / `--web-only` / `--workspace-only` flags are **gone** — a lockstep release is atomic. Which templates changed is detected automatically (HEAD vs their latest tag): only changed templates run `scripts/smoke.sh` and get a `.template-notes/<tag>.json`; unchanged templates are tagged at the same HEAD (tag-only). If nothing changed, the script exits without releasing.
+
+Templates are resolved at `../templates/` relative to the sapilon root (override with `TEMPLATES_ROOT=`). The script: aborts on uncommitted changes in any template; syncs each convention doc from sapilon `.claude/` into the template's `.claude/` (web.md / api.md / agent.md), committing it if changed (a doc change counts as a change); smoke-checks changed templates before creating any tags (web-template's smoke additionally does an **isolated** `npm ci` + build from a `git archive` of HEAD in a temp dir, catching deps missing from the template's own `package.json`/lock); generates release notes per changed template; tags all three with the unified version and pushes commits + tags to `origin`; then emits **one** platform-level broadcast (`announce-platform-release.ts`) aggregating the changed templates' notes — replacing the old per-template announcements.
