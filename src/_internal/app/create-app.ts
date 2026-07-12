@@ -8,10 +8,10 @@ import compression from 'compression'
 import cors from 'cors'
 import express, { NextFunction, Request, Response } from 'express'
 import { middleware as OpenApiValidator } from 'express-openapi-validator'
-import rateLimit from 'express-rate-limit'
-import helmet from 'helmet'
 import morgan from 'morgan'
 import sourceMapSupport from 'source-map-support'
+import { rateLimitByRouteClass } from './rate-limit-classes'
+import { securityHeaders } from './security-headers'
 import { logger } from './logger'
 
 export type CreateAppOptions = {
@@ -104,17 +104,14 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // ───────────────────────────────────────────────
   // 3️⃣ Security headers — must run *before* routes
   // ───────────────────────────────────────────────
-  app.use(helmet())
+  app.use(securityHeaders())
   if (!config.runningOnLambda) {
     // In-memory counters only make sense in a long-lived process. On Lambda every
     // concurrent execution environment keeps its own counter (real limit = N×max,
     // reset on every cold start) — throttling lives on the API Gateway stage there.
-    app.use(
-      rateLimit({
-        windowMs: 15 * 60 * 1000, // 15 minutes
-        max: config.env === ENVIRONMENT_DEVELOPMENT ? 10000 : 100, // limit each IP to 100 requests per windowMs
-      })
-    )
+    // Per-route-class limits (RFC 0062 §5): auth tight, public moderate, authed generous —
+    // resolved the same way `authMiddleware` resolves a request to its OpenAPI operation.
+    app.use(rateLimitByRouteClass(openapi))
   }
 
   // ───────────────────────────────────────────────

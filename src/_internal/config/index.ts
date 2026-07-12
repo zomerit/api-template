@@ -2,6 +2,7 @@ import { loadSsmParams } from '@internal/utils/load-ssm-params' // Import direct
 import {
   SSM_PARAM__OIDC_ISSUER,
   SSM_PARAM_CORS_ALLOWED_ORIGINS,
+  SSM_PARAM_CSP_ALLOWLIST,
   SSM_PARAM_DB_HOST,
   SSM_PARAM_DB_NAME,
   SSM_PARAM_DB_PASS,
@@ -51,6 +52,19 @@ export type ConfigBase = {
     logApiRequest: boolean
     logApiResponse: boolean
     excludedPaths: string[]
+  }
+
+  // RFC 0062 §5 — hardening numbers live in config, not inline in middleware code. The CSP
+  // allowlist is the seam packs/integrations (0052) push extra script/connect/img sources
+  // into; per-route-class rate limits follow the route's auth requirement (see
+  // `_internal/app/rate-limit-classes.ts` for how a request resolves to a class).
+  security: {
+    cspAllowlist: string[]
+    rateLimits: {
+      auth: { windowMs: number; max: number }
+      public: { windowMs: number; max: number }
+      authed: { windowMs: number; max: number }
+    }
   }
 }
 
@@ -128,6 +142,20 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
       excludedPaths: ['/health'],
     },
     cloudWatchLogPath: `${prefix}-api:app`,
+
+    security: {
+      cspAllowlist: (ssmParams[SSM_PARAM_CSP_ALLOWLIST] || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      rateLimits: {
+        // RFC 0062 §5 — per-route-class limits: auth routes tight (brute-force surface),
+        // public moderate, authed generous (a signed-in user is already accountable).
+        auth: { windowMs: 15 * 60_000, max: 20 },
+        public: { windowMs: 15 * 60_000, max: 300 },
+        authed: { windowMs: 15 * 60_000, max: 1000 },
+      },
+    },
 
     oidc: null,
   }

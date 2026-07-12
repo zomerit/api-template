@@ -10,6 +10,8 @@ export const SSM_PARAM_DOMAIN_NAME = 'domain-name'
 export const SSM_PARAM_CORS_ALLOWED_ORIGINS = 'cors-allowed-origins'
 export const SSM_PARAM_DATABASE_URL = 'database-url'
 export const SSM_PARAM_TOKEN_SECRET = 'token-secret'
+// RFC 0062 §5 — comma-separated extra CSP sources a pack/integration needs (0052 seam).
+export const SSM_PARAM_CSP_ALLOWLIST = 'csp-allowlist'
 
 // Database SSM parameters
 export const SSM_PARAM_DB_USER = 'db-user'
