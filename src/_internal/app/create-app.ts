@@ -12,7 +12,6 @@ import rateLimit from 'express-rate-limit'
 import helmet from 'helmet'
 import morgan from 'morgan'
 import sourceMapSupport from 'source-map-support'
-import swaggerUi from 'swagger-ui-express'
 import { logger } from './logger'
 
 export type CreateAppOptions = {
@@ -106,12 +105,17 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // 3️⃣ Security headers — must run *before* routes
   // ───────────────────────────────────────────────
   app.use(helmet())
-  app.use(
-    rateLimit({
-      windowMs: 15 * 60 * 1000, // 15 minutes
-      max: config.env === ENVIRONMENT_DEVELOPMENT ? 10000 : 100, // limit each IP to 100 requests per windowMs
-    })
-  )
+  if (!config.runningOnLambda) {
+    // In-memory counters only make sense in a long-lived process. On Lambda every
+    // concurrent execution environment keeps its own counter (real limit = N×max,
+    // reset on every cold start) — throttling lives on the API Gateway stage there.
+    app.use(
+      rateLimit({
+        windowMs: 15 * 60 * 1000, // 15 minutes
+        max: config.env === ENVIRONMENT_DEVELOPMENT ? 10000 : 100, // limit each IP to 100 requests per windowMs
+      })
+    )
+  }
 
   // ───────────────────────────────────────────────
   // 4️⃣ CORS — apply early, before any route or auth
@@ -133,8 +137,15 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // 5️⃣.5 Streaming (SSE) routes — outside the OpenAPI contract, before the
   // validator and the generated catch-all router. They authenticate themselves.
   // ───────────────────────────────────────────────
-  const { registerStreamingRoutes } = await import('@/app/streaming-routes')
-  registerStreamingRoutes(apiRouter)
+  if (config.runningOnLambda) {
+    // serverless-express buffers the whole response and the API Gateway HTTP
+    // integration caps at 30s — token-by-token SSE cannot work on this target.
+    // Streaming features require the ECS/Fargate deployment.
+    logger.warn('⚠️ Running on Lambda — SSE streaming routes are disabled (buffered responses, 30s gateway timeout).')
+  } else {
+    const { registerStreamingRoutes } = await import('@/app/streaming-routes')
+    registerStreamingRoutes(apiRouter)
+  }
 
   const { registerIconRoutes } = await import('@/app/icon-routes')
   registerIconRoutes(apiRouter)
@@ -156,7 +167,10 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // ───────────────────────────────────────────────
   // 7️⃣ Swagger UI — served *after* security but before routes
   // ───────────────────────────────────────────────
-  if (config.swagger.explorer) {
+  if (config.swagger.explorer && !config.runningOnLambda) {
+    // Dynamic import keeps swagger-ui's static assets out of the Lambda cold-start
+    // module graph; the explorer is a dev/ops surface, not worth the weight there.
+    const { default: swaggerUi } = await import('swagger-ui-express')
     app.use(
       config.swagger.path,
       swaggerUi.serve,

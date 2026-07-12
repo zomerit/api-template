@@ -1,7 +1,7 @@
 import { handlers, HttpResponse, HttpStatus } from '@/generated'
+import { coerceParamValue, createOperationMatcher, type OperationMatch } from '@internal/utils/openapi-matchers'
 import express, { Request, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
-import { match } from 'path-to-regexp'
 import { logger } from './logger'
 
 /**
@@ -9,78 +9,15 @@ import { logger } from './logger'
  */
 export function createRouter(openapi: OpenAPI.Document) {
   const router = express.Router()
-  const SUPPORTED_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
 
-  // Precompute path matchers once for performance
-  const matchers = Object.entries(openapi.paths || {})
-    .flatMap(([apiPath, item]) =>
-      SUPPORTED_METHODS.filter((method) => item?.[method])
-        .map((method) => {
-          try {
-            return {
-              method,
-              apiPath,
-              operationId: item?.[method]?.operationId,
-              matcher: match(apiPath.replace(/{([^}]+)}/g, ':$1')), // convert OpenApi path to Express path
-            }
-          } catch (error) {
-            console.error(`Error creating matcher for path: ${apiPath}`, error)
-            return null
-          }
-        })
-        .filter((matcher): matcher is NonNullable<typeof matcher> => matcher !== null)
-    )
-    .sort((a, b) => {
-      // Static segments must match before path params ("/pack/public-export" vs "/pack/{id}") —
-      // declaration order in the merged spec is not a reliable contract.
-      const sa = a.apiPath.split('/')
-      const sb = b.apiPath.split('/')
-      for (let i = 0; i < Math.max(sa.length, sb.length); i++) {
-        const pa = sa[i]?.startsWith('{') ? 1 : 0
-        const pb = sb[i]?.startsWith('{') ? 1 : 0
-        if (pa !== pb) return pa - pb
-      }
-      return 0
-    })
-
-  function findPath(method: string, requestPath: string) {
-    const m = method.toLowerCase()
-    for (const { method: definedMethod, operationId, apiPath, matcher } of matchers) {
-      if (definedMethod !== m) continue
-      const matched = matcher(requestPath)
-      if (matched) return { operationId, apiPath, pathParams: matched.params }
-    }
-    return null
-  }
-
-  function convertParamValue(value: any): any {
-    if (typeof value !== 'string') return value
-
-    // Convert boolean strings
-    if (value.toLowerCase() === 'true') return true
-    if (value.toLowerCase() === 'false') return false
-
-    // Convert numeric strings
-    const numValue = Number(value)
-    if (!isNaN(numValue) && value.trim() !== '') {
-      return numValue
-    }
-
-    return value
-  }
-
-  function convertParams(params: Record<string, any>): Record<string, any> {
-    const converted: Record<string, any> = {}
-    for (const [key, value] of Object.entries(params)) {
-      converted[key] = convertParamValue(value)
-    }
-    return converted
-  }
+  // Precompiled once; the auth middleware resolves each request against the same
+  // matcher and stashes the result on `req` so we don't match twice.
+  const findOperation = createOperationMatcher(openapi)
 
   // Catch-all route for all API requests defined in OpenAPI
   router.use(async (req: Request, res: Response) => {
     try {
-      const found = findPath(req.method, req.path)
+      const found: OperationMatch | null = (req as any).operationMatch ?? findOperation(req.method, req.path)
       if (!found) {
         logger.warn(`No handler found for ${req.method} ${req.path}`)
         if (!res.headersSent) {
@@ -89,7 +26,14 @@ export function createRouter(openapi: OpenAPI.Document) {
         return
       }
 
-      const { operationId, pathParams } = found
+      const { operationId, pathParams, paramTypes } = found
+
+      // Coerce query params by their declared schema type only — no numeric
+      // guessing (an id like "0123" must stay a string unless the spec says number).
+      const queryParams: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(req.query)) {
+        queryParams[key] = coerceParamValue(value, paramTypes[key])
+      }
 
       const request = {
         path: req.path,
@@ -98,7 +42,7 @@ export function createRouter(openapi: OpenAPI.Document) {
         query: req.query,
         headers: req.headers,
         user: req.user,
-        params: convertParams({ ...req.params, ...req.query, ...pathParams }),
+        params: { ...req.params, ...queryParams, ...pathParams },
       }
 
       if (!operationId) {

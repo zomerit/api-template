@@ -5,7 +5,7 @@ import { getOrCreateAccount } from '@/features'
 import { CallbackRequest, CallbackResponse, HttpResponse, HttpStatus } from '@/generated'
 import type { Account } from '@/db'
 import { joinURL } from 'ufo'
-import { createSession, decodeToken, decodeAuthState, resolveLoginOrigin } from './lib'
+import { createSession, createSessionExchangeToken, decodeToken, decodeAuthState, resolveLoginOrigin } from './lib'
 
 export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   try {
@@ -50,7 +50,7 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
     // homePageUrl. Guards against open redirects — see resolveLoginOrigin.
     const { back } = decodeAuthState(req.params.state)
     const origin = resolveLoginOrigin(back, config.homePageUrl, config.corsAllowedOrigins)
-    const redirectUrl = joinURL(origin, `${WEB_LOGIN_CALLBACK_PATH}?sid=${session.sid}`)
+    const redirectUrl = joinURL(origin, `${WEB_LOGIN_CALLBACK_PATH}?sid=${createSessionExchangeToken(session)}`)
     logger.info(`SIGNIN: User '${email}' logged in. redirecting to ${redirectUrl}`)
     return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl })
   } catch (error: any) {

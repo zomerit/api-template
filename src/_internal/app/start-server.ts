@@ -19,4 +19,22 @@ export async function startServer() {
 
     logMemory()
   })
+
+  // ECS/Fargate sends SIGTERM on deploy/scale-in (then SIGKILL after the stop
+  // timeout) — stop accepting connections and let in-flight requests drain
+  // instead of dropping them mid-response.
+  const shutdown = (signal: string) => {
+    logger.info(`${signal} received — draining connections ...`)
+    server.close(() => {
+      logger.info('Server closed gracefully')
+      process.exit(0)
+    })
+    // Hard exit before the orchestrator's SIGKILL if a long stream never ends.
+    setTimeout(() => {
+      logger.warn('Drain timeout exceeded — exiting with open connections')
+      process.exit(0)
+    }, 25_000).unref()
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT', () => shutdown('SIGINT'))
 }

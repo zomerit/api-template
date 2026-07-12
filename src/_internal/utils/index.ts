@@ -1,5 +1,5 @@
 export * from './app-error'
-export * from './find-open-api-operation'
+export * from './openapi-matchers'
 export * from './get-user-title'
 export * from './load-ssm-params'
 export * from './sleep'

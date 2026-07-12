@@ -1,7 +1,14 @@
 import { logger } from '@/app'
+import { config } from '@/config'
 import { UserSession } from '@/generated'
+import * as jwt from 'jsonwebtoken'
 import { v4 as uuidv4 } from 'uuid'
-import { sessionStore } from './session-store'
+
+/**
+ * How long the login-callback exchange token (the `sid` query param) stays valid.
+ * It only needs to survive the redirect back to the web app plus one API call.
+ */
+const EXCHANGE_TOKEN_TTL = '5m'
 
 /**
  * Create a new session for a user
@@ -33,8 +40,36 @@ export function createSession(args: {
     sub,
   }
 
-  sessionStore.set(sid, session)
   logger.debug(`Session created for user ${acc}: ${sid}`)
 
   return session
+}
+
+/**
+ * Sign the session into a short-lived exchange token, carried back to the web app
+ * as the `sid` query param and traded for the real bearer token at `/auth/session`.
+ *
+ * Stateless by design: the login callback and the exchange request may land on
+ * different processes (Lambda containers, Fargate tasks) — a server-side session
+ * store would have to be shared infrastructure, while a signed token needs none.
+ */
+export function createSessionExchangeToken(session: UserSession): string {
+  return jwt.sign(session, config.authTokenSecret, { expiresIn: EXCHANGE_TOKEN_TTL })
+}
+
+/** Verify an exchange token and return the session it carries, or null if invalid/expired. */
+export function verifySessionExchangeToken(token: string): UserSession | null {
+  try {
+    const {
+      iat: _iat,
+      exp: _exp,
+      ...session
+    } = jwt.verify(token, config.authTokenSecret) as UserSession & {
+      iat?: number
+      exp?: number
+    }
+    return session as UserSession
+  } catch {
+    return null
+  }
 }

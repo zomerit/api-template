@@ -1,18 +1,12 @@
 import { logger } from '@/app'
 import { config } from '@/config'
 import { LogoutRequest, LogoutResponse } from '@/generated'
-import { sessionStore } from './lib'
 
 export default async (req: LogoutRequest): Promise<LogoutResponse> => {
-  logger.debug('logout ...', req.user)
-
-  // Invalidate server-side session first
-  const sessionDeleted = sessionStore.delete(req.user.sid)
-  if (sessionDeleted) {
-    logger.info(`Session invalidated for user ${req.user.email} (sid: ${req.user.sid})`)
-  } else {
-    logger.warn(`Session not found for deletion (sid: ${req.user.sid})`)
-  }
+  // Sessions are stateless (signed tokens) — there is no server-side session to
+  // invalidate; the bearer token simply expires. Logout means ending the OIDC
+  // session and dropping the token client-side.
+  logger.info(`Logout requested for user ${req.user.email} (sid: ${req.user.sid})`)
 
   // Generate OIDC end session URL
   if (!config.oidc || !config.oidc.client) {

@@ -16,7 +16,10 @@ function getClient(): Db {
   }
 
   if (!client) {
-    const pool = new Pool({ connectionString: config.databaseUrl })
+    // A Lambda execution environment handles one request at a time — a bigger pool
+    // just multiplies idle connections per concurrent container and can exhaust
+    // Postgres max_connections at scale (use RDS Proxy beyond that).
+    const pool = new Pool({ connectionString: config.databaseUrl, max: config.runningOnLambda ? 1 : 10 })
     client = drizzle(pool, { schema })
   }
   return client

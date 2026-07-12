@@ -1,17 +1,21 @@
 import { logger } from '@/app'
 import { UserSession } from '@/generated'
-import { findOpenApiOperation } from '@/utils'
+import { createOperationMatcher } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, Response } from 'express'
 import jwt from 'jsonwebtoken' // or your own auth logic
 import { OpenAPI } from 'openapi-types'
 
 export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string) {
+  // Matchers are precompiled once; the per-request match is stashed on `req`
+  // so the OpenAPI router downstream doesn't have to resolve the path again.
+  const findOperation = createOperationMatcher(openapi)
+
   return (req: Request & { user?: any }, res: Response, next: NextFunction) => {
-    const method = req.method.toLowerCase()
-    const reqPath = req.path
-    const operation = findOpenApiOperation(openapi, method, reqPath)
+    const found = findOperation(req.method, req.path)
     // 1. If not defined in spec, skip
-    if (!operation) return next()
+    if (!found) return next()
+    ;(req as any).operationMatch = found
+    const operation = found.operation
 
     // 2. Check if auth is required
     // - If security is undefined or empty array, auth is not required

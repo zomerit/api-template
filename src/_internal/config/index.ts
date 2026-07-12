@@ -132,6 +132,8 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     oidc: null,
   }
 
+  // TODO: `sslmode=no-verify` encrypts but skips certificate verification — switch to
+  // `verify-full` with the RDS CA bundle once it's baked into the deploy artifacts.
   if (!envVars.DATABASE_URL && ssmParams[SSM_PARAM_DB_HOST]) {
     config.databaseUrl = `postgresql://${ssmParams[SSM_PARAM_DB_USER]}:${ssmParams[SSM_PARAM_DB_PASS]}@${
       ssmParams[SSM_PARAM_DB_HOST]
