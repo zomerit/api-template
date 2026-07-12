@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "version": "v2.1",
+  "released": "2026-07-12",
+  "impact": "visible",
+  "title": "Stateless Login and Lambda Improvements",
+  "summary": "Login sessions are now stateless signed tokens, making the app work reliably across multiple servers, and cloud deployments on Lambda are more stable and efficient.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Login now works correctly when multiple servers or cloud containers are running simultaneously"
+    },
+    {
+      "kind": "improvement",
+      "text": "Cloud (Lambda) deployments start faster and use fewer database connections"
+    },
+    {
+      "kind": "improvement",
+      "text": "Live-update streaming features are clearly disabled on Lambda, preventing silent failures"
+    },
+    {
+      "kind": "improvement",
+      "text": "Server shuts down gracefully on deploy, avoiding dropped requests mid-response"
+    },
+    {
+      "kind": "fix",
+      "text": "URL parameters like IDs are no longer incorrectly converted to numbers"
+    }
+  ],
+  "breaking": []
+}
