@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.2",
+  "released": "2026-07-12",
+  "impact": "internal",
+  "title": "Testing and Build Tools Update",
+  "summary": "This release updates internal development and testing tools to newer versions, with no changes to app features or behavior.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Upgraded internal testing framework for faster, more reliable automated checks"
+    }
+  ],
+  "breaking": []
+}
