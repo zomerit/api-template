@@ -1,83 +1,91 @@
-import packageJson from '@/../package.json'
-import { createRouter } from '@/app'
-import { config } from '@/config'
-import { ENVIRONMENT_DEVELOPMENT, ORIGIN_HEADER_VALUE } from '@/constants'
-import { HttpStatus, openapi } from '@/generated'
-import { authMiddleware } from '@internal/features/auth/lib/auth-middleware'
-import compression from 'compression'
-import cors from 'cors'
-import express, { NextFunction, Request, Response } from 'express'
-import { middleware as OpenApiValidator } from 'express-openapi-validator'
-import morgan from 'morgan'
-import sourceMapSupport from 'source-map-support'
-import { rateLimitByRouteClass } from './rate-limit-classes'
-import { securityHeaders } from './security-headers'
-import { logger } from './logger'
+import packageJson from "@/../package.json";
+import { createRouter } from "@/app";
+import { config } from "@/config";
+import { ENVIRONMENT_DEVELOPMENT, ORIGIN_HEADER_VALUE } from "@/constants";
+import { HttpStatus, openapi } from "@/generated";
+import { authMiddleware } from "@internal/features/auth/lib/auth-middleware";
+import compression from "compression";
+import cors from "cors";
+import express, { NextFunction, Request, Response } from "express";
+import { middleware as OpenApiValidator } from "express-openapi-validator";
+import morgan from "morgan";
+import sourceMapSupport from "source-map-support";
+import { rateLimitByRouteClass } from "./rate-limit-classes";
+import { securityHeaders } from "./security-headers";
+import { logger } from "./logger";
 
 export type CreateAppOptions = {
-  registerApiRoutes?: (router: express.Router) => void | Promise<void>
-}
+  registerApiRoutes?: (router: express.Router) => void | Promise<void>;
+};
 
-export async function createApp(options: CreateAppOptions = {}): Promise<express.Application> {
-  logger.info(`Starting API server [${packageJson.version}] ...`)
+export async function createApp(
+  options: CreateAppOptions = {},
+): Promise<express.Application> {
+  logger.info(`Starting API server [${packageJson.version}] ...`);
 
   if (config.databaseUrl) {
     try {
       // Warm up the connection pool (Drizzle is lazy; this forces the first connection).
-      const { db } = await import('@/app') // Dynamic import to make sure config is initialized before using db
-      await db.execute('select 1')
-      logger.info('Database connection established!')
+      const { db } = await import("@/app"); // Dynamic import to make sure config is initialized before using db
+      await db.execute("select 1");
+      logger.info("Database connection established!");
     } catch (error: any) {
-      const message = error?.message || String(error)
-      if (message.includes('ECONNREFUSED') || message.includes('connect ECONNREFUSED')) {
+      const message = error?.message || String(error);
+      if (
+        message.includes("ECONNREFUSED") ||
+        message.includes("connect ECONNREFUSED")
+      ) {
         logger.error(
-          '❌ Database connection failed (ECONNREFUSED)\n\n' +
-            'PostgreSQL is not running. To fix:\n' +
-            '  1. Start PostgreSQL: cd database && docker-compose up -d\n' +
-            '  2. Verify connection: docker ps | grep postgres\n\n' +
-            `Database URL: ${config.databaseUrl}`
-        )
-      } else if (message.includes('authentication failed') || message.includes('FATAL')) {
+          "❌ Database connection failed (ECONNREFUSED)\n\n" +
+            "PostgreSQL is not running. To fix:\n" +
+            "  1. Start PostgreSQL: cd database && docker-compose up -d\n" +
+            "  2. Verify connection: docker ps | grep postgres\n\n" +
+            `Database URL: ${config.databaseUrl}`,
+        );
+      } else if (
+        message.includes("authentication failed") ||
+        message.includes("FATAL")
+      ) {
         logger.error(
-          '❌ Database authentication failed\n\n' +
+          "❌ Database authentication failed\n\n" +
             `Database URL: ${config.databaseUrl}\n\n` +
-            'Check that the credentials in your .env file match the database setup.'
-        )
+            "Check that the credentials in your .env file match the database setup.",
+        );
       } else {
-        logger.error(`❌ Database connection failed: ${message}`)
+        logger.error(`❌ Database connection failed: ${message}`);
       }
-      throw error
+      throw error;
     }
   }
 
-  const app = express()
-  const apiRouter = express.Router()
+  const app = express();
+  const apiRouter = express.Router();
 
   // ⭐ REQUIRED when running behind API Gateway or CloudFront
-  app.set('trust proxy', 1)
+  app.set("trust proxy", 1);
 
   // ───────────────────────────────────────────────
   // 1️⃣ Setup (source maps, JSON parsing, compression)
   // ───────────────────────────────────────────────
-  sourceMapSupport.install({ handleUncaughtExceptions: true })
-  app.disable('x-powered-by') // Hide Express fingerprint
+  sourceMapSupport.install({ handleUncaughtExceptions: true });
+  app.disable("x-powered-by"); // Hide Express fingerprint
   app.use((_req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('X-Origin', ORIGIN_HEADER_VALUE)
-    next()
-  })
+    res.setHeader("X-Origin", ORIGIN_HEADER_VALUE);
+    next();
+  });
   // Capture the raw request bytes alongside the parsed body so signature-verified webhook routes
   // (e.g. the GitHub App webhook) can recompute an HMAC over the exact payload. The buffer is
   // already held during parsing — this just keeps a reference, no extra copy or behaviour change.
   app.use(
     express.json({
-      limit: '5mb',
+      limit: "5mb",
       verify: (req: Request, _res, buf) => {
-        ;(req as Request & { rawBody?: Buffer }).rawBody = buf
+        (req as Request & { rawBody?: Buffer }).rawBody = buf;
       },
-    })
-  )
-  app.use(express.urlencoded({ extended: true }))
-  app.use(compression())
+    }),
+  );
+  app.use(express.urlencoded({ extended: true }));
+  app.use(compression());
 
   // ───────────────────────────────────────────────
   // 2️⃣ Logging — place *before* CORS & auth to capture full traffic
@@ -87,31 +95,31 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
       (tokens, req, res) => {
         const msg = [
           `→ [${tokens.method(req, res)}] ${tokens.url(req, res)}`,
-          `${tokens.status(req, res)} - ${tokens['response-time'](req, res)} ms`,
+          `${tokens.status(req, res)} - ${tokens["response-time"](req, res)} ms`,
           `(${req.ip})`,
-        ].join(' ')
-        logger.debug(msg)
-        return ''
+        ].join(" ");
+        logger.debug(msg);
+        return "";
       },
       {
         skip: (req) => {
-          return config.logging?.excludedPaths?.includes(req.path) ?? false
+          return config.logging?.excludedPaths?.includes(req.path) ?? false;
         },
-      }
-    )
-  )
+      },
+    ),
+  );
 
   // ───────────────────────────────────────────────
   // 3️⃣ Security headers — must run *before* routes
   // ───────────────────────────────────────────────
-  app.use(securityHeaders())
+  app.use(securityHeaders());
   if (!config.runningOnLambda) {
     // In-memory counters only make sense in a long-lived process. On Lambda every
     // concurrent execution environment keeps its own counter (real limit = N×max,
     // reset on every cold start) — throttling lives on the API Gateway stage there.
     // Per-route-class limits (RFC 0062 §5): auth tight, public moderate, authed generous —
     // resolved the same way `authMiddleware` resolves a request to its OpenAPI operation.
-    app.use(rateLimitByRouteClass(openapi))
+    app.use(rateLimitByRouteClass(openapi));
   }
 
   // ───────────────────────────────────────────────
@@ -119,16 +127,16 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // ───────────────────────────────────────────────
   app.use(
     cors({
-      origin: config.corsAllowedOrigins || '*',
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
-    })
-  )
+      origin: config.corsAllowedOrigins || "*",
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    }),
+  );
 
   // ───────────────────────────────────────────────
   // 5️⃣ Authentication — after parsing, before validation
   // ───────────────────────────────────────────────
-  apiRouter.use(authMiddleware(openapi, config.authTokenSecret) as any)
+  apiRouter.use(authMiddleware(openapi, config.authTokenSecret) as any);
 
   // ───────────────────────────────────────────────
   // 5️⃣.5 Streaming (SSE) routes — outside the OpenAPI contract, before the
@@ -138,16 +146,24 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
     // serverless-express buffers the whole response and the API Gateway HTTP
     // integration caps at 30s — token-by-token SSE cannot work on this target.
     // Streaming features require the ECS/Fargate deployment.
-    logger.warn('⚠️ Running on Lambda — SSE streaming routes are disabled (buffered responses, 30s gateway timeout).')
+    logger.warn(
+      "⚠️ Running on Lambda — SSE streaming routes are disabled (buffered responses, 30s gateway timeout).",
+    );
   } else {
-    const { registerStreamingRoutes } = await import('@/app/streaming-routes')
-    registerStreamingRoutes(apiRouter)
+    const { registerStreamingRoutes } = await import("@/app/streaming-routes");
+    registerStreamingRoutes(apiRouter);
   }
 
-  const { registerIconRoutes } = await import('@/app/icon-routes')
-  registerIconRoutes(apiRouter)
+  const { registerIconRoutes } = await import("@/app/icon-routes");
+  registerIconRoutes(apiRouter);
 
-  await options.registerApiRoutes?.(apiRouter)
+  // File service local transport (RFC 0073 §5.3) — dev-api upload/download routes.
+  // No-ops unless `files-mode` resolves to `local` (the Build-sandbox condition).
+  const { registerFilesLocalRoutes } =
+    await import("@internal/features/files/local-routes");
+  registerFilesLocalRoutes(apiRouter);
+
+  await options.registerApiRoutes?.(apiRouter);
 
   // ───────────────────────────────────────────────
   // 6️⃣ Validation — before routes
@@ -158,8 +174,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
       validateRequests: true,
       validateResponses: false,
       ignoreUndocumented: true,
-    })
-  )
+    }),
+  );
 
   // ───────────────────────────────────────────────
   // 7️⃣ Swagger UI — served *after* security but before routes
@@ -167,7 +183,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   if (config.swagger.explorer && !config.runningOnLambda) {
     // Dynamic import keeps swagger-ui's static assets out of the Lambda cold-start
     // module graph; the explorer is a dev/ops surface, not worth the weight there.
-    const { default: swaggerUi } = await import('swagger-ui-express')
+    const { default: swaggerUi } = await import("swagger-ui-express");
     app.use(
       config.swagger.path,
       swaggerUi.serve,
@@ -175,15 +191,15 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
         explorer: config.swagger.explorer ?? true,
         customSiteTitle: config.swagger.title,
         customCss: config.swagger.customCss,
-      })
-    )
+      }),
+    );
   }
 
   // ───────────────────────────────────────────────
   // 8️⃣ Dynamic Routes
   // ───────────────────────────────────────────────
-  const router = createRouter(openapi)
-  apiRouter.use(router)
+  const router = createRouter(openapi);
+  apiRouter.use(router);
 
   // ───────────────────────────────────────────────
   // 8️⃣.5 Preview routes — serve a project's built web/dist and trigger
@@ -191,40 +207,40 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // *before* apiRouter, so the public `/preview/*` and undocumented
   // `/api/preview/*` paths take priority over the generated catch-all.
   // ───────────────────────────────────────────────
-  const { registerPreviewRoutes } = await import('@/app/preview-routes')
-  registerPreviewRoutes(app)
+  const { registerPreviewRoutes } = await import("@/app/preview-routes");
+  registerPreviewRoutes(app);
 
-  app.use(apiRouter)
+  app.use(apiRouter);
 
   // ───────────────────────────────────────────────
   // 9️⃣ 404 Not Found handler (before error handler)
   // ───────────────────────────────────────────────
   app.use((_req: Request, res: Response) => {
     if (!res.headersSent) {
-      logger.warn(`404 - Route not found: ${_req.method} ${_req.path}`)
+      logger.warn(`404 - Route not found: ${_req.method} ${_req.path}`);
       res.status(HttpStatus.NOT_FOUND).json({
         success: false,
         status: HttpStatus.NOT_FOUND,
         message: `Route not found: ${_req.method} ${_req.path}`,
-      })
+      });
     }
-  })
+  });
 
   // ───────────────────────────────────────────────
   // 🔟 Error handling (always last)
   // ───────────────────────────────────────────────
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || HttpStatus.INTERNAL_SERVER_ERROR
-    logger.error('❌ Unhandled error:', err)
+    const status = err.status || HttpStatus.INTERNAL_SERVER_ERROR;
+    logger.error("❌ Unhandled error:", err);
     if (!res.headersSent) {
       res.status(status).json({
         success: false,
         status,
-        message: err.message ?? 'Internal server error',
+        message: err.message ?? "Internal server error",
         ...(config.env === ENVIRONMENT_DEVELOPMENT && { stack: err.stack }),
-      })
+      });
     }
-  })
+  });
 
-  return app
+  return app;
 }
