@@ -62,6 +62,25 @@ Flag columns holding confidential unencrypted material (emails, national IDs, pa
 
 Never key an app table on the Cognito `sub` claim — it changes across environments. Keep an app-local `users` table with its own UUID primary key, `sub` as a mapped/updatable column.
 
+## Files — the File service plugin (RFC 0073)
+
+To store or serve files, use **`_internal/features/files`** — never anything else:
+
+- **`createUpload` / `completeUpload`** for browser uploads (two-step: presign → the client
+  PUTs the blob → complete). Uploads never proxy through the api (Lambda's ~6 MB cap).
+- **`saveFile`** for files the app produces server-side (PDF exports, reports, CSVs).
+- **`getFileUrl`** only from a route handler **after the app's own authorization check** —
+  the plugin issues URLs, your feature code decides who may ask. Never expose a
+  list-all-files endpoint by default.
+- **`deleteFile`** removes row + object together (delete-with-record).
+
+Rules: never store file bytes in Postgres (metadata rows only — the plugin owns the `files`
+table); never write to local disk outside the plugin; never add storage vendor SDKs, keys, or
+vendor names. **Private by default** — `visibility: 'public'` is an explicit choice for
+content meant for public pages (product photos, brochures); `'tmp'` files expire
+automatically. Size/type/quota limits come from service config and are enforced at presign
+time — surface the thrown error's message to the user, it is already friendly.
+
 ---
 
 ## Template sync
