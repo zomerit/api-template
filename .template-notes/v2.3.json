@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "v2.3",
+  "released": "2026-08-14",
+  "impact": "visible",
+  "title": "File Upload and Management",
+  "summary": "Apps built on this template can now store, serve, and manage file uploads such as documents, images, and exports.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Users can now upload files directly from the browser"
+    },
+    {
+      "kind": "feature",
+      "text": "Apps can generate and save files like PDFs, reports, and CSVs"
+    },
+    {
+      "kind": "feature",
+      "text": "Files can be public, private, or temporary with automatic expiry"
+    },
+    {
+      "kind": "improvement",
+      "text": "File access is private by default, keeping user data secure"
+    }
+  ],
+  "breaking": []
+}
