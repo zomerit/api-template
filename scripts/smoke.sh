@@ -5,7 +5,8 @@
 # What it checks:
 #   1. API types are generated             (npm run api:generate)
 #   2. TypeScript compiles with no errors  (npm run build)
-#   3. Dev server starts and responds      (GET /api/health + /api/version)
+#   3. Unit tests pass                     (npm test — vitest)
+#   4. Dev server starts and responds      (GET /api/health + /api/version)
 #
 # Usage:
 #   bash scripts/smoke.sh
@@ -61,10 +62,22 @@ else
   exit 1
 fi
 
-# ── step 2: start the dev server (no DB, no SSM) ───────────────────────────
+# ── step 3: unit tests ──────────────────────────────────────────────────────
 
 bold ""
-bold "━━━ Step 3: Start dev server (port ${PORT}) ━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+bold "━━━ Step 3: Unit tests (vitest) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+if npm test --silent 2>&1; then
+  pass "Unit tests passed"
+else
+  fail "Unit tests failed"
+  exit 1
+fi
+
+# ── step 4: start the dev server (no DB, no SSM) ───────────────────────────
+
+bold ""
+bold "━━━ Step 4: Start dev server (port ${PORT}) ━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
 # Minimal env — enough for the server to boot without a real DB or AWS.
 # We skip DATABASE_URL so the DB connection is skipped (create-app.ts checks for it).
@@ -107,10 +120,10 @@ done
 
 pass "Server is up (${ELAPSED}s)"
 
-# ── step 3: hit the endpoints ───────────────────────────────────────────────
+# ── step 5: hit the endpoints ───────────────────────────────────────────────
 
 bold ""
-bold "━━━ Step 4: Endpoint checks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+bold "━━━ Step 5: Endpoint checks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
 # /api/health
 HEALTH=$(curl -sf "${HOST}/api/health" 2>&1)
