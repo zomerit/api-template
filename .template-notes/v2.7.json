@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.7",
+  "released": "2026-08-23",
+  "impact": "internal",
+  "title": "Clearer API Path Authoring Guide",
+  "summary": "Updated internal developer guidance to prevent a common API configuration mistake that caused broken URLs in built apps.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Prevents a setup error that caused certain app URLs to silently return errors"
+    }
+  ],
+  "breaking": []
+}
