@@ -17,6 +17,12 @@ x-include:
 
 When adding a feature, create its `openapi.yaml` and add a matching `x-include` entry.
 
+**Never write the `/api` prefix into a spec path.** Declare `/tasks/{taskId}/comments`, not
+`/api/tasks/{taskId}/comments` — codegen prepends `/api` for the served route, and the web
+clients add it via `baseUrl: '/api'`. A path that carries the prefix itself is served at the
+doubled `/api/api/...`, so every hand-written or service-to-service call to the obvious URL
+404s with `No handler found for <METHOD> <path>`.
+
 ## Database — IDs
 
 Always use UUID v7 for every primary and foreign key `id` column — `uuid().default(sql\`gen_uuid_v7()\`)`(time-ordered, keeps B-tree indexes sequential). Never`integer()`autoincrement; FK columns referencing an`id`must also be`uuid()`.
