@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import unusedImports from 'eslint-plugin-unused-imports'
 import tseslint from 'typescript-eslint'
 
 const unusedVarsOptions = {
@@ -51,9 +52,15 @@ export default [
   },
   {
     files: ['**/*.ts'],
+    // `@typescript-eslint/no-unused-vars` has no fixer, so an unused import can only ever be
+    // reported. `unused-imports` splits it in two: a fixable import half that `eslint --fix`
+    // (pre-commit) deletes on its own, and a var half keeping the same options, report-only.
+    plugins: { 'unused-imports': unusedImports },
     rules: {
       'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': ['error', unusedVarsOptions],
+      '@typescript-eslint/no-unused-vars': 'off',
+      'unused-imports/no-unused-imports': 'error',
+      'unused-imports/no-unused-vars': ['error', unusedVarsOptions],
       '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
