@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.8",
+  "released": "2026-08-26",
+  "impact": "internal",
+  "title": "Stronger Automated Checks Before Release",
+  "summary": "The template now automatically runs unit tests as part of every release check, catching more problems before updates reach your app.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Unit tests now run automatically during every release, reducing the chance of broken updates."
+    }
+  ],
+  "breaking": []
+}
