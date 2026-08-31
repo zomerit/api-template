@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.9",
+  "released": "2026-08-31",
+  "impact": "internal",
+  "title": "Cleaner Code Quality Checks",
+  "summary": "The template's code quality tooling now automatically removes unused imports during the pre-commit step, keeping the codebase tidier without any extra effort from the team.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Unused imports are now automatically cleaned up before each commit"
+    }
+  ],
+  "breaking": []
+}
