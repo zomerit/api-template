@@ -10,7 +10,6 @@ import express, { NextFunction, Request, Response } from 'express'
 import { middleware as OpenApiValidator } from 'express-openapi-validator'
 import morgan from 'morgan'
 import sourceMapSupport from 'source-map-support'
-import { getBuildInfo } from './get-build-info'
 import { reportServerError } from './monitor-reporter'
 import { rateLimitByRouteClass } from './rate-limit-classes'
 import { securityHeaders } from './security-headers'
@@ -126,17 +125,6 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
       allowedHeaders: ['Content-Type', 'Authorization'],
     })
   )
-
-  // ───────────────────────────────────────────────
-  // 4️⃣.5 Health — unauthenticated, on `app` rather than `apiRouter` so it sits ahead of
-  // auth and the OpenAPI validator. Sapilon's uptime probe (RFC 0060 §4.2) polls this; two
-  // consecutive failures open a `down` incident, so it must answer without a database, a
-  // session, or any other dependency that could be the thing that is broken.
-  // ───────────────────────────────────────────────
-  app.get('/api/health', (_req: Request, res: Response) => {
-    const build = getBuildInfo()
-    res.status(HttpStatus.OK).json({ ok: true, version: build.version, commit: build.commit })
-  })
 
   // ───────────────────────────────────────────────
   // 5️⃣ Authentication — after parsing, before validation
