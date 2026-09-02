@@ -1,0 +1,112 @@
+import type { Request } from 'express'
+import { logger } from './logger'
+
+/**
+ * Server-side runtime error reporter (RFC 0060 §4.1 / EDD 0060 Task 6) — the api-side twin of
+ * the web-template's `_internal/lib/monitor-reporter.ts`.
+ *
+ * Unhandled route errors post to Sapilon's monitor ingest, where they dedupe into an incident
+ * on the project owner's Operate page. Reporting happens **after** the response is written, so
+ * it never sits in a request's critical path, and every failure of its own is swallowed.
+ *
+ * **Shapes only, never contents.** The error type, message, stack, and the *route pattern* go.
+ * Request bodies, headers, query values, and path parameter values never do — a stack trace is
+ * diagnostic, a request body is the user's data.
+ */
+
+/** Reports of the same failure within this window collapse into one. */
+const DEDUPE_MS = 60_000
+const MAX_FRAMES = 12
+
+type Config = {
+  url: string
+  key: string
+  environment: 'build' | 'rehearsal' | 'live'
+  commitSha?: string
+}
+
+const seen = new Map<string, number>()
+
+function readConfig(): Config | null {
+  const url = process.env.MONITOR_INGEST_URL
+  const key = process.env.MONITOR_KEY
+  if (!url || !key) return null
+  const environment = process.env.MONITOR_ENV
+  if (environment !== 'build' && environment !== 'rehearsal' && environment !== 'live') return null
+  return { url, key, environment, commitSha: process.env.COMMIT_SHA }
+}
+
+/**
+ * The route *pattern* (`/users/:id`), never the concrete path (`/users/f3a1…`).
+ *
+ * Express fills `req.route.path` for matched routes; the mounted router's prefix lives on
+ * `req.baseUrl`, which can itself contain resolved parameter values, so it is only safe to
+ * join when it holds no id-shaped segments.
+ */
+function routePattern(req: Request): string {
+  const pattern = (req.route as { path?: string } | undefined)?.path
+  if (!pattern) return 'unmatched'
+  const base = typeof req.baseUrl === 'string' && !/[0-9a-f]{8}-|\/\d+/i.test(req.baseUrl) ? req.baseUrl : ''
+  return `${base}${pattern}` || pattern
+}
+
+function extractFrames(stack: string | undefined): string[] {
+  if (!stack) return []
+  return stack
+    .split('\n')
+    .slice(1)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('at '))
+    .filter((line) => !line.includes('node_modules') && !line.includes('node:internal'))
+    .slice(0, MAX_FRAMES)
+}
+
+function throttled(key: string): boolean {
+  const now = Date.now()
+  const last = seen.get(key)
+  if (last !== undefined && now - last < DEDUPE_MS) return true
+  seen.set(key, now)
+  if (seen.size > 200) seen.clear()
+  return false
+}
+
+/**
+ * Report an unhandled route error. Silent when the service carries no ingest config — which
+ * is every local run and every non-Sapilon deployment.
+ */
+export function reportServerError(err: unknown, req: Request): void {
+  const config = readConfig()
+  if (!config) return
+
+  try {
+    const error = err as { name?: string; message?: string; stack?: string; status?: number }
+    // 4xx are the client's problem, not an incident in the owner's app.
+    if (typeof error?.status === 'number' && error.status < 500) return
+
+    const errorType = error?.name || 'Error'
+    const message = error?.message || 'Unhandled server error'
+    const frames = extractFrames(error?.stack)
+    const route = routePattern(req)
+    if (throttled(`${errorType}|${message}|${frames[0] ?? ''}`)) return
+
+    void fetch(config.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-sapilon-monitor-key': config.key },
+      body: JSON.stringify({
+        source: 'api',
+        app: 'api',
+        environment: config.environment,
+        errorType: errorType.slice(0, 200),
+        message: message.slice(0, 500),
+        stack: error?.stack?.slice(0, 8_000),
+        frames,
+        context: { route, method: req.method },
+        commitSha: config.commitSha,
+      }),
+    }).catch((reportErr) => {
+      logger.warn('monitor report failed (non-fatal):', reportErr)
+    })
+  } catch (reportErr) {
+    logger.warn('monitor report failed (non-fatal):', reportErr)
+  }
+}
