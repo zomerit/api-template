@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.11",
+  "released": "2026-09-02",
+  "impact": "internal",
+  "title": "Automatic Server Error Reporting",
+  "summary": "When your app encounters an unexpected server error, it now automatically reports it to your Operate page so you can spot and track issues without digging through logs.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Server errors are now automatically reported to your Operate page"
+    },
+    {
+      "kind": "improvement",
+      "text": "Repeated identical errors are grouped together, keeping your dashboard clean"
+    },
+    {
+      "kind": "improvement",
+      "text": "Error reporting never slows down your app or hides the original error from users"
+    }
+  ],
+  "breaking": []
+}
