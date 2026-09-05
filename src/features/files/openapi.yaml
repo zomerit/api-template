@@ -1,0 +1,154 @@
+paths:
+  /files/uploads:
+    post:
+      operationId: files/create-file-upload
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - filename
+                - contentType
+                - sizeBytes
+              properties:
+                filename:
+                  type: string
+                contentType:
+                  type: string
+                sizeBytes:
+                  type: integer
+                visibility:
+                  type: string
+                  enum:
+                    - public
+                    - private
+                entity:
+                  type: object
+                  required:
+                    - table
+                    - id
+                  properties:
+                    table:
+                      type: string
+                    id:
+                      type: string
+      responses:
+        '200':
+          description: Upload reserved — PUT the blob straight to `uploadUrl`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - fileId
+                  - uploadUrl
+                  - headers
+                properties:
+                  fileId:
+                    type: string
+                    format: uuid
+                  uploadUrl:
+                    type: string
+                  headers:
+                    type: object
+                    additionalProperties:
+                      type: string
+      tags:
+        - Files
+
+  /files/uploads/{fileId}/complete:
+    post:
+      operationId: files/complete-file-upload
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entity:
+                  type: object
+                  required:
+                    - table
+                    - id
+                  properties:
+                    table:
+                      type: string
+                    id:
+                      type: string
+      responses:
+        '200':
+          description: The finalized file.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - filename
+                  - contentType
+                  - sizeBytes
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  filename:
+                    type: string
+                  contentType:
+                    type: string
+                  sizeBytes:
+                    type: integer
+        '404':
+          description: File not found
+      tags:
+        - Files
+
+  /files/urls:
+    post:
+      operationId: files/get-file-urls
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - fileIds
+              properties:
+                fileIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Readable URLs, keyed by file id. Ids the caller may not read are simply absent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - urls
+                properties:
+                  urls:
+                    type: object
+                    additionalProperties:
+                      type: string
+        '400':
+          description: Too many ids in one call
+      tags:
+        - Files

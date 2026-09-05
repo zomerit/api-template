@@ -146,3 +146,56 @@ export type TestRequest = HttpRequest & {
 
 export type TestDto = unknown;
 export type TestResponse = TestDto | HttpResponse;
+
+export type CreateFileUploadRequest = HttpRequest & {
+  params: never;
+  body: {
+    filename: string;
+    contentType: string;
+    sizeBytes: number;
+    visibility?: "public" | "private";
+    entity?: {
+      table: string;
+      id: string;
+    };
+  };
+};
+
+export type CreateFileUploadDto = {
+  fileId: string;
+  uploadUrl: string;
+  headers: unknown;
+};
+export type CreateFileUploadResponse = CreateFileUploadDto | HttpResponse;
+
+export type CompleteFileUploadRequest = HttpRequest & {
+  params: {
+    fileId: string;
+  };
+  body: {
+    entity?: {
+      table: string;
+      id: string;
+    };
+  };
+};
+
+export type CompleteFileUploadDto = {
+  id: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+};
+export type CompleteFileUploadResponse = CompleteFileUploadDto | HttpResponse;
+
+export type GetFileUrlsRequest = HttpRequest & {
+  params: never;
+  body: {
+    fileIds: string[];
+  };
+};
+
+export type GetFileUrlsDto = {
+  urls: unknown;
+};
+export type GetFileUrlsResponse = GetFileUrlsDto | HttpResponse;

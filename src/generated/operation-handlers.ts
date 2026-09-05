@@ -15,6 +15,9 @@ import get_authorize_url from "../_internal/features/auth/get-authorize-url";
 import logout from "../_internal/features/auth/logout";
 import callback from "../_internal/features/auth/callback";
 import test from "../_internal/features/auth/test";
+import create_file_upload from "../features/files/create-file-upload";
+import complete_file_upload from "../features/files/complete-file-upload";
+import get_file_urls from "../features/files/get-file-urls";
 
 export const handlers = {
   "account/get-account": get_account,
@@ -29,4 +32,7 @@ export const handlers = {
   "auth/logout": logout,
   "auth/callback": callback,
   "auth/test": test,
+  "files/create-file-upload": create_file_upload,
+  "files/complete-file-upload": complete_file_upload,
+  "files/get-file-urls": get_file_urls,
 };
