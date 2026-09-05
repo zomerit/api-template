@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "v2.12",
+  "released": "2026-09-05",
+  "impact": "visible",
+  "title": "File uploads work everywhere now",
+  "summary": "File uploading and management now works in all environments, including the Build sandbox, without needing cloud storage to be set up first.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Files can be uploaded and managed before cloud storage is configured"
+    },
+    {
+      "kind": "feature",
+      "text": "Files uploaded in a creation form can now be linked to the new record afterwards"
+    },
+    {
+      "kind": "feature",
+      "text": "File details like owner, name, type, and size can now be looked up by ID"
+    },
+    {
+      "kind": "improvement",
+      "text": "File features work fully in the Build sandbox without any extra setup"
+    }
+  ],
+  "breaking": []
+}
