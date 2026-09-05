@@ -66,6 +66,12 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
     res.setHeader('X-Origin', ORIGIN_HEADER_VALUE)
     next()
   })
+  // File service (RFC 0073) — the local transport's upload/download routes, registered only
+  // when this environment has no provisioned storage. Mounted here, ahead of the body parsers,
+  // so an upload streams straight to disk and a `.json` upload isn't swallowed by express.json.
+  const { registerLocalFileRoutes } = await import('@internal/features/files/local-routes')
+  registerLocalFileRoutes(app)
+
   // Capture the raw request bytes alongside the parsed body so signature-verified webhook routes
   // (e.g. the GitHub App webhook) can recompute an HMAC over the exact payload. The buffer is
   // already held during parsing — this just keeps a reference, no extra copy or behaviour change.

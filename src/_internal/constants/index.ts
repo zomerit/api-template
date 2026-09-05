@@ -13,6 +13,20 @@ export const SSM_PARAM_TOKEN_SECRET = 'token-secret'
 // RFC 0062 §5 — comma-separated extra CSP sources a pack/integration needs (0052 seam).
 export const SSM_PARAM_CSP_ALLOWLIST = 'csp-allowlist'
 
+// File service SSM parameters (RFC 0073 §4.1) — written by the `setup-files` infra module
+// when the File service is enabled for an environment. Absent everywhere else, which is what
+// puts the plugin on its local transport (RFC 0073 §5.3).
+export const SSM_PARAM_FILES_MODE = 'files-mode'
+export const SSM_PARAM_FILES_BUCKET = 'files-bucket'
+export const SSM_PARAM_FILES_PUBLIC_BASE = 'files-public-base'
+export const SSM_PARAM_FILES_MAX_SIZE_MB = 'files-max-size-mb'
+export const SSM_PARAM_FILES_QUOTA_GB = 'files-quota-gb'
+export const SSM_PARAM_FILES_ALLOWED_CONTENT_TYPES = 'files-allowed-content-types'
+
+/** Permissive-with-blocklist (RFC 0073 §6): everything except executables. */
+export const FILES_DEFAULT_ALLOWED_CONTENT_TYPES =
+  '*,!application/x-msdownload,!application/x-msdos-program,!application/x-sh,!application/x-executable'
+
 // Database SSM parameters
 export const SSM_PARAM_DB_USER = 'db-user'
 export const SSM_PARAM_DB_HOST = 'db-host'

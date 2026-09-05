@@ -1,0 +1,115 @@
+import express from 'express'
+import fs from 'fs/promises'
+import request from 'supertest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { localDir, filesConfig, state } = vi.hoisted(() => {
+  const filesConfig = {
+    mode: 'local' as 'local' | 's3',
+    appKey: 'otopic',
+    maxSizeMb: 25,
+    localDir: `${process.env.TMPDIR ?? '/tmp'}/sapilon-files-routes-${process.pid}`,
+    urlTtlSeconds: 900,
+  }
+  return { localDir: filesConfig.localDir, filesConfig, state: { rows: [] as Record<string, unknown>[] } }
+})
+
+vi.mock('@/config', () => ({
+  config: { region: 'eu-west-1', authTokenSecret: 'test-secret', files: filesConfig },
+}))
+
+vi.mock('@/app', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  db: {
+    select: () => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve(state.rows) }) }) }),
+  },
+}))
+
+import { LocalFilesDriver } from './drivers/local-driver'
+import { registerLocalFileRoutes } from './local-routes'
+
+const driver = new LocalFilesDriver()
+
+function server() {
+  const app = express()
+  // Mirrors create-app: the file routes go on ahead of the body parsers.
+  registerLocalFileRoutes(app)
+  app.use(express.json())
+  return app
+}
+
+beforeEach(() => {
+  filesConfig.mode = 'local'
+  filesConfig.maxSizeMb = 25
+  state.rows = []
+})
+afterAll(async () => {
+  await fs.rm(localDir, { recursive: true, force: true })
+})
+
+describe('local file routes', () => {
+  it('accepts a PUT to the URL the driver signed, and serves it back', async () => {
+    const key = 'otopic/private/id-1/receipt.pdf'
+    const app = server()
+
+    const { url, headers } = await driver.presignPut(key, 'application/pdf', 9)
+    await request(app).put(url).set(headers).send(Buffer.from('pdf-bytes')).expect(200)
+
+    expect(await driver.exists(key)).toBe(true)
+
+    state.rows = [{ contentType: 'application/pdf', filename: 'receipt.pdf' }]
+    const read = await request(app)
+      .get(await driver.presignGet(key))
+      .expect(200)
+
+    expect(read.headers['content-type']).toContain('application/pdf')
+    expect(read.headers['content-disposition']).toBe('inline; filename="receipt.pdf"')
+    expect(read.body.toString()).toBe('pdf-bytes')
+  })
+
+  it('refuses a PUT with no signature, so the route is not an open upload endpoint', async () => {
+    const app = server()
+    await request(app)
+      .put(`/api/_files/local/${encodeURIComponent('otopic/private/id-2/x.pdf')}`)
+      .send(Buffer.from('x'))
+      .expect(403)
+
+    expect(await driver.exists('otopic/private/id-2/x.pdf')).toBe(false)
+  })
+
+  it('refuses a read whose signature was minted for a different key', async () => {
+    const key = 'otopic/private/id-3/a.pdf'
+    await driver.put(key, Buffer.from('a'), 'application/pdf')
+
+    const otherUrl = await driver.presignGet('otopic/private/id-4/b.pdf')
+    const stolen = otherUrl.replace(encodeURIComponent('otopic/private/id-4/b.pdf'), encodeURIComponent(key))
+
+    await request(server()).get(stolen).expect(403)
+  })
+
+  it('serves a public object with no signature at all', async () => {
+    const key = 'otopic/public/id-5/logo.png'
+    await driver.put(key, Buffer.from('png'), 'image/png')
+    state.rows = [{ contentType: 'image/png', filename: 'logo.png' }]
+
+    const res = await request(server()).get(driver.publicUrl(key)).expect(200)
+    expect(res.headers['content-type']).toContain('image/png')
+  })
+
+  it('cuts off an upload that runs past the size cap instead of writing it', async () => {
+    filesConfig.maxSizeMb = 0.001 // ~1 KB
+    const key = 'otopic/private/id-6/big.bin'
+    const { url, headers } = await driver.presignPut(key, 'application/octet-stream', 5000)
+
+    await request(server()).put(url).set(headers).send(Buffer.alloc(5000, 1)).expect(413)
+    expect(await driver.exists(key)).toBe(false)
+  })
+
+  it('registers nothing when the environment has provisioned storage', async () => {
+    filesConfig.mode = 's3'
+    const key = 'otopic/public/id-7/logo.png'
+    await driver.put(key, Buffer.from('png'), 'image/png')
+
+    await request(server()).get(driver.publicUrl(key)).expect(404)
+  })
+})

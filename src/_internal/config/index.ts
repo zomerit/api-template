@@ -1,5 +1,6 @@
 import { loadSsmParams } from '@internal/utils/load-ssm-params' // Import directly to avoid circular dependency
 import {
+  FILES_DEFAULT_ALLOWED_CONTENT_TYPES,
   SSM_PARAM__OIDC_ISSUER,
   SSM_PARAM_CORS_ALLOWED_ORIGINS,
   SSM_PARAM_CSP_ALLOWLIST,
@@ -9,9 +10,16 @@ import {
   SSM_PARAM_DB_PORT,
   SSM_PARAM_DB_USER,
   SSM_PARAM_DOMAIN_NAME,
+  SSM_PARAM_FILES_ALLOWED_CONTENT_TYPES,
+  SSM_PARAM_FILES_BUCKET,
+  SSM_PARAM_FILES_MAX_SIZE_MB,
+  SSM_PARAM_FILES_MODE,
+  SSM_PARAM_FILES_PUBLIC_BASE,
+  SSM_PARAM_FILES_QUOTA_GB,
   SSM_PARAM_TOKEN_SECRET,
 } from '@/constants'
 import Joi from 'joi'
+import path from 'path'
 import { Client } from 'openid-client'
 import { initOidcConfig } from './init-oidc-config'
 
@@ -65,6 +73,28 @@ export type ConfigBase = {
       public: { windowMs: number; max: number }
       authed: { windowMs: number; max: number }
     }
+  }
+
+  // RFC 0073 — the File service. `mode` picks the transport and nothing else in the app ever
+  // branches on it: `s3` once the service has been enabled for this environment (the `files-*`
+  // params exist in SSM), `local` otherwise. The Build server has no AWS access by design, so
+  // there objects live on its disk and the upload/download URLs are plain api routes — file
+  // features are fully working in Build without the service being enabled anywhere.
+  files: {
+    mode: 'local' | 's3'
+    /** Key prefix, so several api apps in one project never collide (RFC 0073 §4). */
+    appKey: string
+    bucket: string
+    /** Base URL that `visibility: 'public'` objects are served from. */
+    publicBaseUrl: string
+    maxSizeMb: number
+    quotaGb: number
+    /** Comma-separated matcher: `*` wildcard, `image/*` prefix, `!type` denies and wins. */
+    allowedContentTypes: string
+    /** Where the local transport keeps objects on disk. Unused when `mode` is `s3`. */
+    localDir: string
+    /** How long a private read URL stays valid, in seconds. */
+    urlTtlSeconds: number
   }
 }
 
@@ -155,6 +185,21 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
         public: { windowMs: 15 * 60_000, max: 300 },
         authed: { windowMs: 15 * 60_000, max: 1000 },
       },
+    },
+
+    files: {
+      // Provisioned storage is used only when the module that writes these params has actually
+      // run for this environment; anything else — Build sandbox, a local checkout, an env the
+      // service was never enabled in — falls back to the local transport (RFC 0073 §5.3).
+      mode: ssmParams[SSM_PARAM_FILES_MODE] === 's3' && ssmParams[SSM_PARAM_FILES_BUCKET] ? 's3' : 'local',
+      appKey: envVars.APP_KEY || envVars.PROJECT_NAME,
+      bucket: ssmParams[SSM_PARAM_FILES_BUCKET] || '',
+      publicBaseUrl: (ssmParams[SSM_PARAM_FILES_PUBLIC_BASE] || '').replace(/\/$/, ''),
+      maxSizeMb: Number(ssmParams[SSM_PARAM_FILES_MAX_SIZE_MB]) || 25,
+      quotaGb: Number(ssmParams[SSM_PARAM_FILES_QUOTA_GB]) || 10,
+      allowedContentTypes: ssmParams[SSM_PARAM_FILES_ALLOWED_CONTENT_TYPES] || FILES_DEFAULT_ALLOWED_CONTENT_TYPES,
+      localDir: envVars.FILES_LOCAL_DIR || path.join(process.cwd(), '.files'),
+      urlTtlSeconds: 15 * 60,
     },
 
     oidc: null,
