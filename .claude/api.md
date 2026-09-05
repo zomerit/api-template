@@ -74,10 +74,15 @@ To store or serve files, use **`_internal/features/files`** — never anything e
 
 - **`createUpload` / `completeUpload`** for browser uploads (two-step: presign → the client
   PUTs the blob → complete). Uploads never proxy through the api (Lambda's ~6 MB cap).
+- **`bindFile`** attaches a finished upload to an app record once that record exists (a file
+  pasted into a _create_ dialog is uploaded before the row it belongs to). Never accepts
+  `visibility` — that is part of the object key, so changing it would mean moving the object.
 - **`saveFile`** for files the app produces server-side (PDF exports, reports, CSVs).
 - **`getFileUrl`** only from a route handler **after the app's own authorization check** —
   the plugin issues URLs, your feature code decides who may ask. Never expose a
   list-all-files endpoint by default.
+- **`getFile`** for a file's metadata (owner, name, type, size) — the read the authorization
+  check itself is usually made of. Returns `null` for an unknown id rather than throwing.
 - **`deleteFile`** removes row + object together (delete-with-record).
 
 Rules: never store file bytes in Postgres (metadata rows only — the plugin owns the `files`
@@ -86,6 +91,12 @@ vendor names. **Private by default** — `visibility: 'public'` is an explicit c
 content meant for public pages (product photos, brochures); `'tmp'` files expire
 automatically. Size/type/quota limits come from service config and are enforced at presign
 time — surface the thrown error's message to the user, it is already friendly.
+
+The service does **not** have to be enabled for file features to work. Where no storage has
+been provisioned — the Build server, a local checkout — the plugin falls back to a local
+transport that keeps objects on disk and serves them from api routes, so the same code runs
+unchanged once the service is enabled. Never work around a missing capability by inventing a
+URL or writing bytes yourself: if a call throws, the message says what is wrong.
 
 ---
 
