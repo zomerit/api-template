@@ -124,9 +124,19 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // ───────────────────────────────────────────────
   // 4️⃣ CORS — apply early, before any route or auth
   // ───────────────────────────────────────────────
+  // `corsAllowedOrigins` is a comma-separated list — the same shape `resolveLoginOrigin` parses.
+  // It has to be split before it reaches `cors`: given a *string*, the middleware echoes it back
+  // verbatim as the single `Access-Control-Allow-Origin` value without ever looking at the
+  // request's Origin, so a multi-origin list would emit one header no browser accepts. The array
+  // form is the one that compares against the request and echoes only the match.
+  const allowedOrigins = (config.corsAllowedOrigins ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+
   app.use(
     cors({
-      origin: config.corsAllowedOrigins || '*',
+      origin: allowedOrigins.length > 0 ? allowedOrigins : '*',
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
     })
