@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.15",
+  "released": "2026-09-06",
+  "impact": "visible",
+  "title": "Multi-Origin Cross-Site Access Fixed",
+  "summary": "A bug was fixed where apps configured to allow multiple origins could reject valid requests from browsers due to a malformed access header.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Apps allowing multiple domains no longer block valid browser requests"
+    }
+  ],
+  "breaking": []
+}
