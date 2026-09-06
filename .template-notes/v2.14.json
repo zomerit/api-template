@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.14",
+  "released": "2026-09-06",
+  "impact": "visible",
+  "title": "File Upload Completion Fixed",
+  "summary": "Completing a file upload no longer fails when the request is sent without a body.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Completing a file upload now works even when no extra data is sent."
+    }
+  ],
+  "breaking": []
+}
