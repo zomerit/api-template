@@ -73,6 +73,10 @@ paths:
             type: string
             format: uuid
       requestBody:
+        # Explicitly optional: express-openapi-validator only tolerates a request with no
+        # Content-Type header when `required` is literally false, and the client omits that
+        # header whenever it sends no body.
+        required: false
         content:
           application/json:
             schema:

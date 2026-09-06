@@ -470,6 +470,7 @@ export const openapi = {
           },
         ],
         requestBody: {
+          required: false,
           content: {
             "application/json": {
               schema: {
