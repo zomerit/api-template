@@ -7,3 +7,6 @@ coverage/
 .turbo/
 *.tsbuildinfo
 .check-server.log
+
+# Uploaded files (local File-service transport keeps blobs on disk)
+.files/
