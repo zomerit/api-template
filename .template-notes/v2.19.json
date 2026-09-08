@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.19",
+  "released": "2026-09-08",
+  "impact": "internal",
+  "title": "Cleaner Local Development Setup",
+  "summary": "Temporary files created during local file uploads are now automatically excluded from version control, keeping the codebase tidy.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Locally uploaded files are no longer accidentally tracked in version control"
+    }
+  ],
+  "breaking": []
+}
