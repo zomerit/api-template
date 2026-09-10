@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.21",
+  "released": "2026-09-10",
+  "impact": "internal",
+  "title": "Clearer Port Configuration Explanation",
+  "summary": "Added a clarifying note explaining that the platform automatically assigns a unique port to each project so multiple projects can run side by side without conflicts.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "The platform now clearly explains it auto-assigns ports so projects don't clash."
+    }
+  ],
+  "breaking": []
+}
