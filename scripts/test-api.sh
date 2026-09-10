@@ -41,11 +41,13 @@ fi
 rm -f "$CREATE_LOG"
 
 SERVER_PID=""
+SERVER_LOG="$(mktemp)"
 cleanup() {
   if [ -n "$SERVER_PID" ]; then
     kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
   fi
+  rm -f "$SERVER_LOG"
   psql "$DATABASE_URL" -q -c "DROP DATABASE IF EXISTS \"$DB_NAME\" WITH (FORCE)" || true
 }
 trap cleanup EXIT
@@ -97,7 +99,11 @@ rm -f "$PUSH_LOG"
 # Deterministic seed data (extend scripts/seed-test.ts alongside new tests).
 DATABASE_URL="$TEST_DATABASE_URL" npx tsx --tsconfig tsconfig.json scripts/seed-test.ts
 
-DATABASE_URL="$TEST_DATABASE_URL" PORT="$PORT" npx tsx --tsconfig tsconfig.json src/index.ts &
+# ts-node + tsconfig-paths, matching scripts/smoke.sh — not tsx, which does not resolve the
+# `@/` and `@internal/` aliases through the barrels the entrypoint imports: `startServer`
+# arrives undefined, the api never listens, and the run fails as "api did not start".
+DATABASE_URL="$TEST_DATABASE_URL" PORT="$PORT" \
+  npx ts-node -r tsconfig-paths/register src/index.ts >"$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 
 for _ in $(seq 1 60); do
@@ -106,11 +112,14 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 if [ "${code:-000}" = "000" ]; then
+  cat "$SERVER_LOG" >&2
   echo "api did not start on $BASE_URL" >&2
   exit 1
 fi
 
-VITEST_ARGS=("${TEST_FILTER:-/tests/}")
+# --passWithNoTests: a freshly bootstrapped project has no api tests yet, and vitest otherwise
+# exits 1 on an empty match — reporting the whole layer as broken rather than as having no tests.
+VITEST_ARGS=("${TEST_FILTER:-/tests/}" --passWithNoTests)
 if [ -n "${TEST_RESULTS_FILE:-}" ]; then
   VITEST_ARGS+=(--reporter=json "--outputFile=${TEST_RESULTS_FILE}")
 fi
