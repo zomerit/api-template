@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.20",
+  "released": "2026-09-10",
+  "impact": "internal",
+  "title": "Smoother Developer Server Restarts",
+  "summary": "The development server now automatically recovers from port conflicts on restart, and authentication logging was tightened to avoid exposing credential values.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Dev server no longer gets stuck after a crash or forced stop"
+    },
+    {
+      "kind": "improvement",
+      "text": "Auth failure logs no longer include sensitive credential values"
+    }
+  ],
+  "breaking": []
+}
