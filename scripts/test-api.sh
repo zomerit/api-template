@@ -16,12 +16,29 @@ fi
 : "${DATABASE_URL:?DATABASE_URL is required}"
 
 SUFFIX="${TEST_DB_SUFFIX:-$(date +%s)}"
-DB_NAME="test_${SUFFIX}"
+# Scoped to the project's own database, because every project on a shared Postgres server can
+# now create databases: two of them starting a local run in the same second would otherwise
+# pick the same name, and the first to finish would drop the other's database mid-run.
+DEV_DB_NAME="$(basename "${DATABASE_URL%%\?*}")"
+DB_NAME="test_$(printf '%s_%s' "$DEV_DB_NAME" "$SUFFIX" | tr -c 'A-Za-z0-9_' '_')"
 TEST_DATABASE_URL="${DATABASE_URL%/*}/${DB_NAME}"
 PORT="${TEST_PORT:-3901}"
 BASE_URL="http://localhost:${PORT}"
 
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB_NAME\""
+# CREATE/DROP DATABASE run from the project's own database, never from `<server>/postgres`:
+# a per-project role is granted CONNECT on its own database and nothing else, so it cannot
+# open `postgres` at all.
+CREATE_LOG="$(mktemp)"
+if ! psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB_NAME\"" 2>"$CREATE_LOG"; then
+  cat "$CREATE_LOG" >&2
+  rm -f "$CREATE_LOG"
+  ROLE="${DATABASE_URL#*://}"
+  ROLE="${ROLE%%@*}"
+  echo "could not create the test database — the role in DATABASE_URL needs CREATEDB:" >&2
+  echo "  ALTER ROLE \"${ROLE%%:*}\" CREATEDB;" >&2
+  exit 1
+fi
+rm -f "$CREATE_LOG"
 
 SERVER_PID=""
 cleanup() {
@@ -33,8 +50,49 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Every uuid key defaults to gen_uuid_v7(), which lives in the database rather than in a
+# migration — a brand-new database has to be given it before the schema will build.
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE OR REPLACE FUNCTION public.gen_uuid_v7()
+RETURNS uuid LANGUAGE sql VOLATILE AS $$
+  WITH value AS (
+    SELECT
+      floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS unix_ms,
+      gen_random_bytes(10) AS random_bytes
+  )
+  SELECT encode(
+    substring(int8send(unix_ms) FROM 3 FOR 6) ||
+    set_byte(substring(random_bytes FROM 1 FOR 1), 0, (get_byte(random_bytes, 0) & 15) | 112) ||
+    substring(random_bytes FROM 2 FOR 1) ||
+    set_byte(substring(random_bytes FROM 3 FOR 1), 0, (get_byte(random_bytes, 2) & 63) | 128) ||
+    substring(random_bytes FROM 4 FOR 7),
+    'hex'
+  )::uuid
+  FROM value;
+$$;
+SQL
+
 # Schema from scratch — this doubles as the "migrations build the schema" check.
-DATABASE_URL="$TEST_DATABASE_URL" npx drizzle-kit push --force --config src/db/drizzle.config.ts >/dev/null
+#
+# `drizzle-kit push` exits 0 even when it fails to apply anything, so its exit status proves
+# nothing: the output is kept and the schema is checked for real below. Without that, a broken
+# push is silent and the run dies later at seeding with a confusing "relation does not exist".
+PUSH_LOG="$(mktemp)"
+if ! DATABASE_URL="$TEST_DATABASE_URL" npx drizzle-kit push --force --config src/db/drizzle.config.ts >"$PUSH_LOG" 2>&1; then
+  cat "$PUSH_LOG" >&2
+  rm -f "$PUSH_LOG"
+  echo "could not build the schema in $DB_NAME" >&2
+  exit 1
+fi
+TABLES="$(psql "$TEST_DATABASE_URL" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")"
+if [ "${TABLES:-0}" -eq 0 ]; then
+  cat "$PUSH_LOG" >&2
+  rm -f "$PUSH_LOG"
+  echo "drizzle-kit push left $DB_NAME empty — the schema did not build" >&2
+  exit 1
+fi
+rm -f "$PUSH_LOG"
 
 # Deterministic seed data (extend scripts/seed-test.ts alongside new tests).
 DATABASE_URL="$TEST_DATABASE_URL" npx tsx --tsconfig tsconfig.json scripts/seed-test.ts
