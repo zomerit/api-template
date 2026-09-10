@@ -2,9 +2,26 @@
   "schema": 1,
   "version": "v2.23",
   "released": "2026-09-10",
-  "impact": "visible",
-  "title": "v2.23",
-  "summary": "",
-  "highlights": [],
+  "impact": "internal",
+  "title": "More Reliable Automated Test Runs",
+  "summary": "The automated testing pipeline is now more reliable, with clearer error messages when something goes wrong and fewer false failures on fresh or shared projects.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Test runs no longer fail silently when the database setup goes wrong."
+    },
+    {
+      "kind": "fix",
+      "text": "New projects with no tests yet no longer incorrectly report as broken."
+    },
+    {
+      "kind": "improvement",
+      "text": "Error messages now clearly explain what to do when a permission issue occurs."
+    },
+    {
+      "kind": "improvement",
+      "text": "Test databases on shared servers no longer accidentally interfere with each other."
+    }
+  ],
   "breaking": []
 }
