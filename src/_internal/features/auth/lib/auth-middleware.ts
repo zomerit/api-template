@@ -32,7 +32,11 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string) {
     // 3. Validate Bearer token
     const header = req.headers.authorization
     if (!header?.startsWith('Bearer ')) {
-      logger.warn('Missing or invalid Authorization header, url: ' + req.url + ', header: ' + header)
+      // A caller that brings no credentials is a client condition, not a server anomaly — a tab
+      // that outlived its token, a probe, a curl without a header — so this stays at debug next
+      // to the 401 on the request line. The header's value never gets logged: when it is present
+      // but malformed it is still someone's credential.
+      logger.debug(`Unauthenticated request, url: ${req.url}, header: ${header ? 'malformed' : 'absent'}`)
       return res.status(401).json({ error: 'Missing or invalid Authorization header' })
     }
 
@@ -41,7 +45,7 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string) {
     try {
       req.user = jwt.verify(token, jwtSecret) as UserSession
     } catch {
-      logger.warn('Invalid token:' + token)
+      logger.warn(`Invalid token, url: ${req.url}`)
       return res.status(401).json({ error: 'Invalid token' })
     }
 
