@@ -3,199 +3,199 @@
  * Do not make direct changes to the file.
  */
 
-import { HttpRequest, HttpResponse } from "../_internal/http-core";
+import { HttpRequest, HttpResponse } from '../_internal/http-core'
 
 export type AccountUpdateArgs = {
-  birthDate?: string;
-  firstName?: string;
-  lastName?: string;
-  mobile?: string;
-  photo?: string;
-};
+  birthDate?: string
+  firstName?: string
+  lastName?: string
+  mobile?: string
+  photo?: string
+}
 
 export type GetAccountRequest = HttpRequest & {
-  params: never;
-  body: never;
-};
+  params: never
+  body: never
+}
 
 export type GetAccountDto = {
-  id: string;
-  firstName?: string;
-  lastName?: string;
-  photo?: string | null;
-  email: string;
-  title?: string;
-};
-export type GetAccountResponse = GetAccountDto | HttpResponse;
+  id: string
+  firstName?: string
+  lastName?: string
+  photo?: string | null
+  email: string
+  title?: string
+}
+export type GetAccountResponse = GetAccountDto | HttpResponse
 
 export type UpdateAccountRequest = HttpRequest & {
   params: {
-    id: string;
-  };
+    id: string
+  }
   body: {
-    birthDate?: string;
-    firstName?: string;
-    lastName?: string;
-    mobile?: string;
-    photo?: string;
-  };
-};
+    birthDate?: string
+    firstName?: string
+    lastName?: string
+    mobile?: string
+    photo?: string
+  }
+}
 
-export type UpdateAccountDto = unknown;
-export type UpdateAccountResponse = UpdateAccountDto | HttpResponse;
+export type UpdateAccountDto = unknown
+export type UpdateAccountResponse = UpdateAccountDto | HttpResponse
 
 export type DeleteAccountRequest = HttpRequest & {
   params: {
-    accountId: string;
-  };
-  body: unknown;
-};
+    accountId: string
+  }
+  body: unknown
+}
 
-export type DeleteAccountDto = unknown;
-export type DeleteAccountResponse = DeleteAccountDto | HttpResponse;
+export type DeleteAccountDto = unknown
+export type DeleteAccountResponse = DeleteAccountDto | HttpResponse
 
 export type GetVersionRequest = HttpRequest & {
-  params: never;
-  body: never;
-};
+  params: never
+  body: never
+}
 
 export type GetVersionDto = {
-  version: string;
-  commit?: string;
-  buildDate?: string;
-};
-export type GetVersionResponse = GetVersionDto | HttpResponse;
+  version: string
+  commit?: string
+  buildDate?: string
+}
+export type GetVersionResponse = GetVersionDto | HttpResponse
 
 export type GetHealthRequest = HttpRequest & {
-  params: never;
-  body: never;
-};
+  params: never
+  body: never
+}
 
 export type GetHealthDto = {
-  status: string;
-};
-export type GetHealthResponse = GetHealthDto | HttpResponse;
+  status: string
+}
+export type GetHealthResponse = GetHealthDto | HttpResponse
 
 export type GetFaviconRequest = HttpRequest & {
-  params: never;
-  body: never;
-};
+  params: never
+  body: never
+}
 
-export type GetFaviconDto = unknown;
-export type GetFaviconResponse = GetFaviconDto | HttpResponse;
+export type GetFaviconDto = unknown
+export type GetFaviconResponse = GetFaviconDto | HttpResponse
 
 export type GetDefaultRequest = HttpRequest & {
-  params: never;
-  body: never;
-};
+  params: never
+  body: never
+}
 
-export type GetDefaultDto = unknown;
-export type GetDefaultResponse = GetDefaultDto | HttpResponse;
+export type GetDefaultDto = unknown
+export type GetDefaultResponse = GetDefaultDto | HttpResponse
 
 export type SessionRequest = HttpRequest & {
-  params: never;
+  params: never
   body: {
-    sid: string;
-  };
-};
+    sid: string
+  }
+}
 
 export type SessionDto = {
-  token: string;
-};
-export type SessionResponse = SessionDto | HttpResponse;
+  token: string
+}
+export type SessionResponse = SessionDto | HttpResponse
 
 export type GetAuthorizeUrlRequest = HttpRequest & {
   params: {
-    back?: string;
-  };
-  body: never;
-};
+    back?: string
+  }
+  body: never
+}
 
 export type GetAuthorizeUrlDto = {
-  authorizeUrl: string;
-};
-export type GetAuthorizeUrlResponse = GetAuthorizeUrlDto | HttpResponse;
+  authorizeUrl: string
+}
+export type GetAuthorizeUrlResponse = GetAuthorizeUrlDto | HttpResponse
 
 export type LogoutRequest = HttpRequest & {
-  params: never;
-  body: unknown;
-};
+  params: never
+  body: unknown
+}
 
 export type LogoutDto = {
-  redirectUrl: string;
-};
-export type LogoutResponse = LogoutDto | HttpResponse;
+  redirectUrl: string
+}
+export type LogoutResponse = LogoutDto | HttpResponse
 
 export type CallbackRequest = HttpRequest & {
   params: {
-    code: string;
-    state: string;
-  };
-  body: never;
-};
+    code: string
+    state: string
+  }
+  body: never
+}
 
-export type CallbackDto = unknown;
-export type CallbackResponse = CallbackDto | HttpResponse;
+export type CallbackDto = unknown
+export type CallbackResponse = CallbackDto | HttpResponse
 
 export type TestRequest = HttpRequest & {
-  params: never;
+  params: never
   body: {
-    email: string;
-  };
-};
+    email: string
+  }
+}
 
-export type TestDto = unknown;
-export type TestResponse = TestDto | HttpResponse;
+export type TestDto = unknown
+export type TestResponse = TestDto | HttpResponse
 
 export type CreateFileUploadRequest = HttpRequest & {
-  params: never;
+  params: never
   body: {
-    filename: string;
-    contentType: string;
-    sizeBytes: number;
-    visibility?: "public" | "private";
+    filename: string
+    contentType: string
+    sizeBytes: number
+    visibility?: 'public' | 'private'
     entity?: {
-      table: string;
-      id: string;
-    };
-  };
-};
+      table: string
+      id: string
+    }
+  }
+}
 
 export type CreateFileUploadDto = {
-  fileId: string;
-  uploadUrl: string;
-  headers: unknown;
-};
-export type CreateFileUploadResponse = CreateFileUploadDto | HttpResponse;
+  fileId: string
+  uploadUrl: string
+  headers: unknown
+}
+export type CreateFileUploadResponse = CreateFileUploadDto | HttpResponse
 
 export type CompleteFileUploadRequest = HttpRequest & {
   params: {
-    fileId: string;
-  };
+    fileId: string
+  }
   body: {
     entity?: {
-      table: string;
-      id: string;
-    };
-  };
-};
+      table: string
+      id: string
+    }
+  }
+}
 
 export type CompleteFileUploadDto = {
-  id: string;
-  filename: string;
-  contentType: string;
-  sizeBytes: number;
-};
-export type CompleteFileUploadResponse = CompleteFileUploadDto | HttpResponse;
+  id: string
+  filename: string
+  contentType: string
+  sizeBytes: number
+}
+export type CompleteFileUploadResponse = CompleteFileUploadDto | HttpResponse
 
 export type GetFileUrlsRequest = HttpRequest & {
-  params: never;
+  params: never
   body: {
-    fileIds: string[];
-  };
-};
+    fileIds: string[]
+  }
+}
 
 export type GetFileUrlsDto = {
-  urls: unknown;
-};
-export type GetFileUrlsResponse = GetFileUrlsDto | HttpResponse;
+  urls: unknown
+}
+export type GetFileUrlsResponse = GetFileUrlsDto | HttpResponse
