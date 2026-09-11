@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.24",
+  "released": "2026-09-11",
+  "impact": "internal",
+  "title": "Reliability and diagnostics improvements",
+  "summary": "This update strengthens internal error handling and improves test diagnostics, making it easier to identify why API failures occur during automated testing.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Failed API tests now show relevant server error details automatically"
+    },
+    {
+      "kind": "improvement",
+      "text": "Error handling across the app is more consistent and predictable"
+    },
+    {
+      "kind": "fix",
+      "text": "Authentication middleware now works correctly without workarounds"
+    }
+  ],
+  "breaking": []
+}
