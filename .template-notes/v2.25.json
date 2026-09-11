@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.25",
+  "released": "2026-09-11",
+  "impact": "internal",
+  "title": "Security Dependency Updates",
+  "summary": "This update resolves high and critical security vulnerabilities in the app's underlying dependencies, keeping the app safe and up to date.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Resolved high and critical security vulnerabilities in app dependencies"
+    }
+  ],
+  "breaking": []
+}
