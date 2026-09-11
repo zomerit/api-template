@@ -1,4 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  CompleteFileUploadRequest,
+  CreateFileUploadRequest,
+  GetFileUrlsRequest,
+  HttpResponse,
+} from '@/generated'
 import { HttpStatus } from '@/generated'
 
 const { fakeFiles, state } = vi.hoisted(() => {
@@ -14,6 +20,16 @@ const { fakeFiles, state } = vi.hoisted(() => {
   }
 
   const state = { files: new Map<string, FakeFile>() }
+
+  class FakeFileServiceError extends Error {
+    status: number
+    code: string
+    constructor(message: string, status: number, code: string) {
+      super(message)
+      this.status = status
+      this.code = code
+    }
+  }
 
   const fakeFiles = {
     createUpload: vi.fn(
@@ -34,27 +50,19 @@ const { fakeFiles, state } = vi.hoisted(() => {
     ),
     completeUpload: vi.fn(async (fileId: string) => {
       const file = state.files.get(fileId)
-      if (!file) throw new (fakeFiles.FileServiceError as any)('That file could not be found.', 404, 'not_found')
+      if (!file) throw new FakeFileServiceError('That file could not be found.', 404, 'not_found')
       file.status = 'ready'
       return file
     }),
     bindFile: vi.fn(async (fileId: string, args: { entity?: FakeFile['entity'] | null }) => {
       const file = state.files.get(fileId)
-      if (!file) throw new (fakeFiles.FileServiceError as any)('That file could not be found.', 404, 'not_found')
+      if (!file) throw new FakeFileServiceError('That file could not be found.', 404, 'not_found')
       if ('entity' in args) file.entity = args.entity ?? null
       return file
     }),
     getFile: vi.fn(async (fileId: string) => state.files.get(fileId) ?? null),
     getFileUrl: vi.fn(async (fileId: string) => `https://signed/${fileId}`),
-    FileServiceError: class FileServiceError extends Error {
-      status: number
-      code: string
-      constructor(message: string, status: number, code: string) {
-        super(message)
-        this.status = status
-        this.code = code
-      }
-    },
+    FileServiceError: FakeFileServiceError,
   }
 
   return { fakeFiles, state }
@@ -77,6 +85,12 @@ const userSession = (acc: string) => ({
   sid: 's1',
 })
 
+/** `GetFileUrlsDto.urls` is `unknown` on the wire contract — the map shape lives here. */
+const urlsOf = (res: unknown) => (res as { urls: Record<string, string | undefined> }).urls
+
+/** The refusal arm of a response union. */
+const statusOf = (res: unknown) => (res as HttpResponse).status
+
 beforeEach(() => {
   state.files.clear()
   vi.clearAllMocks()
@@ -85,11 +99,13 @@ beforeEach(() => {
 describe('POST /files/uploads', () => {
   it('always takes ownerId from the session, never the request body', async () => {
     const res = await createFileUpload({
-      body: { filename: 'a.png', contentType: 'image/png', sizeBytes: 10, ownerId: 'someone-else' } as any,
+      // `ownerId` is deliberately not on the contract — the point of the test is that a body
+      // claiming one is ignored in favour of the session.
+      body: { filename: 'a.png', contentType: 'image/png', sizeBytes: 10, ownerId: 'someone-else' },
       user: userSession('owner-1'),
-    } as any)
+    } as unknown as CreateFileUploadRequest)
 
-    expect('fileId' in (res as any)).toBe(true)
+    expect('fileId' in res).toBe(true)
     expect(fakeFiles.createUpload).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'owner-1' }))
   })
 })
@@ -107,7 +123,7 @@ describe('POST /files/uploads/{fileId}/complete', () => {
       params: { fileId },
       body: { entity: { table: 'tasks', id: 'task-1' } },
       user: userSession('owner-1'),
-    } as any)
+    } as CompleteFileUploadRequest)
 
     expect(res).toMatchObject({ id: fileId, filename: 'a.png' })
     expect(fakeFiles.bindFile).toHaveBeenCalledWith(fileId, { entity: { table: 'tasks', id: 'task-1' } })
@@ -121,8 +137,12 @@ describe('POST /files/uploads/{fileId}/complete', () => {
       ownerId: 'owner-1',
     })
 
-    const res: any = await completeFileUpload({ params: { fileId }, body: {}, user: userSession('owner-2') } as any)
-    expect(res.status).toBe(HttpStatus.NOT_FOUND)
+    const res = await completeFileUpload({
+      params: { fileId },
+      body: {},
+      user: userSession('owner-2'),
+    } as CompleteFileUploadRequest)
+    expect(statusOf(res)).toBe(HttpStatus.NOT_FOUND)
   })
 })
 
@@ -136,8 +156,8 @@ describe('POST /files/urls', () => {
     })
     await fakeFiles.completeUpload(fileId)
 
-    const res: any = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('owner-1') } as any)
-    expect(res.urls[fileId]).toBe(`https://signed/${fileId}`)
+    const res = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('owner-1') } as GetFileUrlsRequest)
+    expect(urlsOf(res)[fileId]).toBe(`https://signed/${fileId}`)
   })
 
   it('omits a private file for a non-owner rather than erroring', async () => {
@@ -149,8 +169,8 @@ describe('POST /files/urls', () => {
     })
     await fakeFiles.completeUpload(fileId)
 
-    const res: any = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('stranger') } as any)
-    expect(res.urls[fileId]).toBeUndefined()
+    const res = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('stranger') } as GetFileUrlsRequest)
+    expect(urlsOf(res)[fileId]).toBeUndefined()
   })
 
   it('lets a stranger read a public file', async () => {
@@ -163,8 +183,8 @@ describe('POST /files/urls', () => {
     })
     await fakeFiles.completeUpload(fileId)
 
-    const res: any = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('stranger') } as any)
-    expect(res.urls[fileId]).toBe(`https://signed/${fileId}`)
+    const res = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('stranger') } as GetFileUrlsRequest)
+    expect(urlsOf(res)[fileId]).toBe(`https://signed/${fileId}`)
   })
 
   it('omits a file that is still pending', async () => {
@@ -175,13 +195,13 @@ describe('POST /files/urls', () => {
       ownerId: 'owner-1',
     })
 
-    const res: any = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('owner-1') } as any)
-    expect(res.urls[fileId]).toBeUndefined()
+    const res = await getFileUrls({ body: { fileIds: [fileId] }, user: userSession('owner-1') } as GetFileUrlsRequest)
+    expect(urlsOf(res)[fileId]).toBeUndefined()
   })
 
   it('rejects a request over the id cap', async () => {
     const fileIds = Array.from({ length: 51 }, (_, i) => `file-${i}`)
-    const res: any = await getFileUrls({ body: { fileIds }, user: userSession('owner-1') } as any)
-    expect(res.status).toBe(HttpStatus.BAD_REQUEST)
+    const res = await getFileUrls({ body: { fileIds }, user: userSession('owner-1') } as GetFileUrlsRequest)
+    expect(statusOf(res)).toBe(HttpStatus.BAD_REQUEST)
   })
 })
