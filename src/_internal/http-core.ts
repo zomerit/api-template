@@ -1,10 +1,19 @@
 import { HttpStatus } from './http-status-codes'
 
+/**
+ * The raw query-string bag, left deliberately loose: values are whatever the URL carried, coerced
+ * per the operation's declared schema types, and handlers read them straight off (`req.query.id`).
+ * The *typed* surface is `params` — the generated per-operation request type declares every path
+ * and query parameter the spec documents — so reach for this only where the spec doesn't.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+export type QueryParams = any
+
 export type HttpRequest = {
   path: string
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'OPTIONS' | 'HEAD'
-  query: any
-  headers: any
+  query: QueryParams
+  headers: Record<string, string | string[] | undefined>
   user: UserSession
 }
 

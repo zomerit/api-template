@@ -19,9 +19,10 @@ const key = 'app/private/file-id/receipt.pdf'
 let driver: InstanceType<typeof S3FilesDriver>
 
 beforeAll(() => {
-  // Signing is local arithmetic — these make it deterministic without touching AWS.
-  process.env.AWS_ACCESS_KEY_ID = 'AKIAIOSFODNN7EXAMPLE'
-  process.env.AWS_SECRET_ACCESS_KEY = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
+  // Signing is local arithmetic — any non-empty values make it deterministic without touching AWS.
+  // Deliberately not key-shaped, so secret scanners have nothing to flag.
+  process.env.AWS_ACCESS_KEY_ID = 'fake-access-key-id-for-tests'
+  process.env.AWS_SECRET_ACCESS_KEY = 'fake-secret-access-key-for-tests'
   driver = new S3FilesDriver()
 })
 

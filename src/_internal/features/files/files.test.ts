@@ -2,6 +2,10 @@ import fs from 'fs/promises'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FILES_DEFAULT_ALLOWED_CONTENT_TYPES } from '@/constants'
 
+// A fake `files` row: the shape is whatever the plugin writes, so only the columns the
+// assertions read back are typed (the rest stay `unknown` rather than making the row `any`).
+type FileRow = Record<string, unknown> & { key?: string; status?: string; visibility?: string }
+
 // `vi.hoisted` runs ahead of the mock factories below, which is the only way they can share
 // state with the test body — plain consts up here are still in their temporal dead zone when
 // the factories run.
@@ -22,7 +26,7 @@ const { localDir, FILE_ID, filesConfig, state, thenable } = vi.hoisted(() => {
   // A stand-in for the app's database. The plugin only ever uses the core query builder, so
   // the surface to fake is small: one aggregate for the quota check, plain row reads and
   // writes for everything else.
-  const state = { usedBytes: '0', rows: [] as Record<string, any>[] }
+  const state = { usedBytes: '0', rows: [] as FileRow[] }
 
   const thenable = (value: unknown) => {
     const chain = Promise.resolve(value) as Promise<unknown> & Record<string, unknown>
@@ -52,14 +56,14 @@ vi.mock('@/app', () => ({
     // `select({ total })` is the quota aggregate; a bare `select()` reads rows.
     select: (fields?: unknown) => ({ from: () => thenable(fields ? [{ total: state.usedBytes }] : state.rows) }),
     insert: () => ({
-      values: (row: Record<string, any>) => {
+      values: (row: FileRow) => {
         const stored = { ownerId: null, entityTable: null, entityId: null, createdAt: new Date(), ...row }
         state.rows = [stored]
         return thenable([stored])
       },
     }),
     update: () => ({
-      set: (patch: Record<string, any>) => {
+      set: (patch: FileRow) => {
         state.rows = state.rows.map((row) => ({ ...row, ...patch }))
         return thenable(state.rows)
       },

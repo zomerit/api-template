@@ -28,8 +28,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
       const { db } = await import('@/app') // Dynamic import to make sure config is initialized before using db
       await db.execute('select 1')
       logger.info('Database connection established!')
-    } catch (error: any) {
-      const message = error?.message || String(error)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
       if (message.includes('ECONNREFUSED') || message.includes('connect ECONNREFUSED')) {
         logger.error(
           '❌ Database connection failed (ECONNREFUSED)\n\n' +
@@ -145,7 +145,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // ───────────────────────────────────────────────
   // 5️⃣ Authentication — after parsing, before validation
   // ───────────────────────────────────────────────
-  apiRouter.use(authMiddleware(openapi, config.authTokenSecret) as any)
+  apiRouter.use(authMiddleware(openapi, config.authTokenSecret))
 
   // ───────────────────────────────────────────────
   // 5️⃣.5 Streaming (SSE) routes — outside the OpenAPI contract, before the
@@ -171,7 +171,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // ───────────────────────────────────────────────
   apiRouter.use(
     OpenApiValidator({
-      apiSpec: openapi as any,
+      // The validator pins its own copy of the OpenAPI document types; ours is the same
+      // spec, read through `openapi-types`.
+      apiSpec: openapi as unknown as Parameters<typeof OpenApiValidator>[0]['apiSpec'],
       validateRequests: true,
       validateResponses: false,
       ignoreUndocumented: true,
@@ -230,7 +232,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // ───────────────────────────────────────────────
   // 🔟 Error handling (always last)
   // ───────────────────────────────────────────────
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || HttpStatus.INTERNAL_SERVER_ERROR
     logger.error('❌ Unhandled error:', err)
     if (!res.headersSent) {

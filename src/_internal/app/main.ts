@@ -6,7 +6,7 @@ process.on('uncaughtException', (err: Error) => {
   process.exit(1)
 })
 
-process.on('unhandledRejection', (reason: any) => {
+process.on('unhandledRejection', (reason: unknown) => {
   console.error(`❌ Unhandled Rejection`, reason)
   process.exit(1)
 })
@@ -24,7 +24,7 @@ export async function main() {
     const { startServer } = await import('@/app')
     // Start api server
     await startServer()
-  } catch (err: any) {
+  } catch (err) {
     console.error('❌ Main bootstrap failed!', err)
     process.exit(1)
   }

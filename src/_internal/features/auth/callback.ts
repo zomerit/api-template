@@ -30,7 +30,7 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
     let account: Account | null = null
     try {
       account = await getOrCreateAccount(email, first_name, last_name)
-    } catch (error: any) {
+    } catch (error) {
       logger.error('getOrCreateAccount error', { error })
       return new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, 'Account retrieval failed')
     }
@@ -53,20 +53,27 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
     const redirectUrl = joinURL(origin, `${WEB_LOGIN_CALLBACK_PATH}?sid=${createSessionExchangeToken(session)}`)
     logger.info(`SIGNIN: User '${email}' logged in. redirecting to ${redirectUrl}`)
     return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl })
-  } catch (error: any) {
-    logger.error('login callback:' + error.message)
+  } catch (error) {
+    // The OIDC client surfaces a transport failure as an axios-shaped error: a `response` when
+    // the provider answered, a `request` when it never did.
+    const err = error as {
+      message?: string
+      request?: unknown
+      response?: { status?: number; statusText?: string; data?: unknown }
+    }
+    logger.error('login callback:' + err.message)
 
     // Log detailed error information
-    if (error.response) {
-      logger.error(`Token exchange failed with status ${error.response.status}: ${error.response.statusText}`)
-      logger.error(`Error response data: ${JSON.stringify(error.response.data)}`)
-    } else if (error.request) {
-      logger.error(`Token exchange request failed: ${error.message}`)
+    if (err.response) {
+      logger.error(`Token exchange failed with status ${err.response.status}: ${err.response.statusText}`)
+      logger.error(`Error response data: ${JSON.stringify(err.response.data)}`)
+    } else if (err.request) {
+      logger.error(`Token exchange request failed: ${err.message}`)
     } else {
       logger.error(`Auth callback error`, { error })
     }
 
     // Check if URL already has query parameters
-    return new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, error.message)
+    return new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, err.message)
   }
 }

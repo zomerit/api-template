@@ -1,6 +1,6 @@
 import { config } from '@/config'
 import { ENVIRONMENT_DEVELOPMENT } from '@/constants'
-import { createOperationMatcher } from '@internal/utils/openapi-matchers'
+import { type ApiOperation, createOperationMatcher } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import rateLimit from 'express-rate-limit'
 import { OpenAPI } from 'openapi-types'
@@ -21,9 +21,9 @@ const DEV_LIMIT_MULTIPLIER = 100
  * for the login/signup/token-refresh surface that is unauthenticated by nature but still the
  * classic brute-force target.
  */
-export function resolveRouteClass(apiPath: string, operation: any | undefined): RouteClass {
+export function resolveRouteClass(apiPath: string, operation: ApiOperation | undefined): RouteClass {
   if (apiPath.startsWith(AUTH_PATH_PREFIX)) return 'auth'
-  const requiresAuth = (operation?.security ?? []).some((s: any) => s.bearerAuth)
+  const requiresAuth = (operation?.security ?? []).some((s) => s.bearerAuth)
   return requiresAuth ? 'authed' : 'public'
 }
 

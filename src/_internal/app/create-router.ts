@@ -17,7 +17,7 @@ export function createRouter(openapi: OpenAPI.Document) {
   // Catch-all route for all API requests defined in OpenAPI
   router.use(async (req: Request, res: Response) => {
     try {
-      const found: OperationMatch | null = (req as any).operationMatch ?? findOperation(req.method, req.path)
+      const found: OperationMatch | null = req.operationMatch ?? findOperation(req.method, req.path)
       if (!found) {
         logger.warn(`No handler found for ${req.method} ${req.path}`)
         if (!res.headersSent) {
@@ -85,7 +85,8 @@ export function createRouter(openapi: OpenAPI.Document) {
     } catch (error) {
       logger.error('Router error:', error)
       if (!res.headersSent) {
-        const err: any = error
+        // pg surfaces the reason as a `code` on the error (or on its `cause` when wrapped).
+        const err = error as { code?: string; cause?: { code?: string } } | null
         const code = err?.code ?? err?.cause?.code
         const isDbUnavailable =
           code === 'ECONNREFUSED' || // pg: connection refused

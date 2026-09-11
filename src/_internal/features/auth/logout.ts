@@ -24,8 +24,9 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
 
     logger.info(`OIDC logout URL generated, redirecting to: ${url}`)
     return { redirectUrl: url }
-  } catch (error: any) {
-    logger.error(`Failed to generate OIDC end session URL: ${error.message}`)
-    throw new Error(`Failed to generate logout URL: ${error.message}`)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    logger.error(`Failed to generate OIDC end session URL: ${message}`)
+    throw new Error(`Failed to generate logout URL: ${message}`)
   }
 }

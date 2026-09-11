@@ -1,7 +1,12 @@
 import serverlessExpress from '@codegenie/serverless-express'
-import type { APIGatewayProxyEvent, Context } from 'aws-lambda'
+import type { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda'
 
-let cachedHandler: any = null
+/** What `serverlessExpress` hands back, in the async form we invoke: it is declared as AWS's
+ *  `Handler`, whose third (callback) parameter the promise-returning path never uses — hence the
+ *  narrowing cast in `bootstrap` rather than passing a callback we'd ignore. */
+type ProxyHandler = (event: APIGatewayProxyEvent, context: Context) => Promise<APIGatewayProxyResult>
+
+let cachedHandler: ProxyHandler | null = null
 let configReady: Promise<void> | null = null
 
 /**
@@ -21,7 +26,7 @@ function ensureConfig(): Promise<void> {
   return configReady
 }
 
-async function bootstrap() {
+async function bootstrap(): Promise<ProxyHandler> {
   console.info('⚡️ Lambda cold start')
 
   await ensureConfig()
@@ -29,12 +34,15 @@ async function bootstrap() {
   const { createApp } = await import('@/app')
   const app = await createApp()
 
-  return serverlessExpress({ app })
+  return serverlessExpress({ app }) as unknown as ProxyHandler
 }
 
 /** API Gateway WebSocket events carry a connectionId; HTTP events never do. */
-function isWebSocketEvent(event: any): boolean {
-  return typeof event?.requestContext?.connectionId === 'string' && typeof event?.requestContext?.routeKey === 'string'
+type WebSocketEvent = { requestContext: { connectionId: string; routeKey: string } }
+
+function isWebSocketEvent(event: unknown): event is WebSocketEvent {
+  const ctx = (event as WebSocketEvent | undefined)?.requestContext
+  return typeof ctx?.connectionId === 'string' && typeof ctx?.routeKey === 'string'
 }
 
 export const handler = async (event: APIGatewayProxyEvent, context: Context) => {
@@ -51,7 +59,7 @@ export const handler = async (event: APIGatewayProxyEvent, context: Context) => 
   // error, and ignore messages instead of feeding a non-HTTP event shape into
   // serverless-express.
   if (isWebSocketEvent(event)) {
-    const routeKey = (event as any).requestContext.routeKey
+    const routeKey = event.requestContext.routeKey
     if (routeKey === '$default') {
       console.warn('WebSocket message received but no handler is implemented — ignoring')
     }
@@ -63,5 +71,5 @@ export const handler = async (event: APIGatewayProxyEvent, context: Context) => 
     cachedHandler = await bootstrap()
   }
 
-  return cachedHandler(event as APIGatewayProxyEvent, context)
+  return cachedHandler(event, context)
 }

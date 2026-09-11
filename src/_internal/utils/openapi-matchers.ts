@@ -3,11 +3,26 @@ import { match, type MatchFunction } from 'path-to-regexp'
 
 const SUPPORTED_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
 
+/** A declared parameter, in the slice the framework reads: its name and schema type. */
+export type ApiParameter = { name?: string; in?: string; required?: boolean; schema?: { type?: string } }
+
+/**
+ * The slice of an OpenAPI operation the framework reads — `openapi-types` models the spec as a
+ * V2/V3 union, but auth, rate limiting and routing only ever look at these four, one of which
+ * (`x-roles`) is our own extension.
+ */
+export type ApiOperation = {
+  operationId?: string
+  security?: Record<string, unknown>[]
+  parameters?: ApiParameter[]
+  'x-roles'?: string[]
+}
+
 export type OperationMatch = {
   apiPath: string
   operationId?: string
   /** The OpenAPI operation object (security, x-roles, parameters, …). */
-  operation: any
+  operation: ApiOperation
   /** Path params extracted from the URL, coerced per the declared schema type. */
   pathParams: Record<string, unknown>
   /** Declared parameter name → schema type, for coercing merged query params too. */
@@ -45,7 +60,7 @@ export function createOperationMatcher(openapi: OpenAPI.Document): OperationMatc
     method: string
     apiPath: string
     operationId?: string
-    operation: any
+    operation: ApiOperation
     matcher: MatchFunction<Record<string, string>>
     paramTypes: Record<string, string>
   }
@@ -54,11 +69,12 @@ export function createOperationMatcher(openapi: OpenAPI.Document): OperationMatc
     .flatMap(([apiPath, item]) =>
       SUPPORTED_METHODS.filter((method) => item?.[method])
         .map((method) => {
-          const operation = item![method]!
+          const operation = item![method]! as ApiOperation
           try {
             // Parameter schema types, from both path-item-level and operation-level params.
             const paramTypes: Record<string, string> = {}
-            for (const param of [...((item as any).parameters ?? []), ...(operation.parameters ?? [])]) {
+            const pathItemParams = (item as { parameters?: ApiParameter[] }).parameters ?? []
+            for (const param of [...pathItemParams, ...(operation.parameters ?? [])]) {
               if (param?.name && param?.schema?.type) paramTypes[param.name] = param.schema.type
             }
             return {
