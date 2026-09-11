@@ -1,5 +1,12 @@
 {
   "extends": "./src/_internal/tsconfig.base.json",
+  // ts-node (npm run dev, scripts/smoke.sh, scripts/test-api.sh) type-checks only the files it
+  // reaches from the entry module. src/_internal/types/express.d.ts is a *global* augmentation —
+  // nothing imports it — so without `files` ts-node never loads it and the boot dies on
+  // `req.operationMatch` / `req.user.roles` not existing. `tsc` is unaffected: it reads `include`.
+  "ts-node": {
+    "files": true
+  },
   "compilerOptions": {
     // overrides if needed
     "baseUrl": ".",
