@@ -117,11 +117,55 @@ if [ "${code:-000}" = "000" ]; then
   exit 1
 fi
 
-# --passWithNoTests: a freshly bootstrapped project has no api tests yet, and vitest otherwise
-# exits 1 on an empty match — reporting the whole layer as broken rather than as having no tests.
-VITEST_ARGS=("${TEST_FILTER:-/tests/}" --passWithNoTests)
+# vitest.api.config.ts owns which files are contract suites — the unit config (`npm test`)
+# excludes them. --passWithNoTests: a freshly bootstrapped project has no api tests yet, and
+# vitest otherwise exits 1 on an empty match — reporting the whole layer as broken rather than as
+# having no tests. TEST_FILTER is a path substring that narrows the run to one feature.
+VITEST_ARGS=(--config vitest.api.config.ts --passWithNoTests)
+if [ -n "${TEST_FILTER:-}" ]; then
+  VITEST_ARGS+=("$TEST_FILTER")
+fi
 if [ -n "${TEST_RESULTS_FILE:-}" ]; then
   VITEST_ARGS+=(--reporter=json "--outputFile=${TEST_RESULTS_FILE}")
 fi
 
-TEST_BASE_URL="$BASE_URL" DATABASE_URL="$TEST_DATABASE_URL" npx vitest run "${VITEST_ARGS[@]}"
+# A contract test only sees the status code — "expected 500 to be 200". Why the api answered
+# 500 (the stack trace, the failed query) is in the api's own log, which the cleanup trap deletes
+# with the run. So this prints the server output behind every 5xx: the lines the api logged since
+# the request before it, which is where a handler's error lands. Suites run in parallel, so a
+# block can carry a neighbour's line — it is evidence to read, not an exact attribution.
+server_errors() {
+  awk '
+    / \[(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\] [^ ]+ [0-9-]+ - / {
+      if ($0 ~ / \[[A-Z]+\] [^ ]+ 5[0-9][0-9] - /) printf "%s%s\n\n", buf, $0
+      buf = ""
+      next
+    }
+    { buf = buf $0 "\n" }
+  ' "$SERVER_LOG"
+}
+
+# Capped: the report above is the primary output, and an api failing every request would
+# otherwise bury it.
+MAX_SERVER_ERROR_BYTES=12000
+
+STATUS=0
+TEST_BASE_URL="$BASE_URL" DATABASE_URL="$TEST_DATABASE_URL" npx vitest run "${VITEST_ARGS[@]}" || STATUS=$?
+
+if [ "$STATUS" -ne 0 ]; then
+  echo ""
+  ERRORS="$(server_errors | head -c "$MAX_SERVER_ERROR_BYTES" || true)"
+  if [ -n "$ERRORS" ]; then
+    echo "▶ api server output behind the 5xx responses in this run:"
+    printf '%s\n' "$ERRORS"
+  elif grep -qE ' \[[A-Z]+\] [^ ]+ [0-9-]+ - ' "$SERVER_LOG"; then
+    echo "▶ The api answered no request with a 5xx in this run — the failures are in what the tests expect, not a server error."
+  else
+    # Request lines are logged at debug level, i.e. only with NODE_ENV=dev; without them there is
+    # nothing to pair errors with, so fall back to everything the api logged at error level.
+    echo "▶ api server errors logged during this run:"
+    grep -E -A 3 '^error:' "$SERVER_LOG" | head -c "$MAX_SERVER_ERROR_BYTES" || echo "(none)"
+  fi
+fi
+
+exit "$STATUS"

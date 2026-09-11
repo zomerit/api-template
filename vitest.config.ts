@@ -8,6 +8,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // `npm test` is the unit layer only. The contract suites need the live api that
+    // `npm run test:api` boots, so here they could only fail with ECONNREFUSED — and a unit
+    // run that silently skipped them read as proof they passed. vitest.api.config.ts runs them.
+    exclude: ['src/features/*/tests/**', '**/node_modules/**'],
   },
   resolve: {
     alias: {
