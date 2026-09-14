@@ -29,6 +29,12 @@ export type ConfigBase = {
   region: string
   ssmParams: Record<string, string>
   runningOnLambda: boolean
+  /**
+   * Proxies in front of the app, for Express's `trust proxy` (the client IP rate limiting keys on).
+   * 1 behind API Gateway or a single proxy; the container task sets 2 (CloudFront, then its load
+   * balancer) so every visitor behind the same edge doesn't share a bucket.
+   */
+  trustProxyHops: number
   projectName: string
   homePageUrl: string
   corsAllowedOrigins: string
@@ -103,6 +109,7 @@ type EnvVars = {
   AWS_REGION: string
   NODE_ENV: string
   PORT?: number
+  TRUST_PROXY_HOPS?: number
   API_ROUTE_PREFIX?: string
   HOME_PAGE_URL?: string
   DATABASE_URL?: string
@@ -122,6 +129,7 @@ const envVarsSchema = Joi.object()
     AWS_REGION: Joi.string().required(),
     NODE_ENV: Joi.string().required(),
     PORT: Joi.number(),
+    TRUST_PROXY_HOPS: Joi.number().integer().min(0),
     HOME_PAGE_URL: Joi.string(),
     DATABASE_URL: Joi.string(),
     TOKEN_SECRET: Joi.string(),
@@ -150,6 +158,7 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     region,
     ssmParams,
     runningOnLambda,
+    trustProxyHops: envVars.TRUST_PROXY_HOPS === undefined ? 1 : +envVars.TRUST_PROXY_HOPS,
     projectName: envVars.PROJECT_NAME,
     // Single public domain for web/api/ws routed by CloudFront (e.g. https://web.sapilon.com).
     // Backward compatible with the legacy SSM param `home-page-url`.

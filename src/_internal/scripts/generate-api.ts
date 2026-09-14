@@ -173,7 +173,9 @@ function schemaToType(
   }
 
   if (schema.type === 'array' && schema.items) {
-    return `${schemaToType(schema.items, indent, resolveRef, preserveRefs)}[]`
+    const item = schemaToType(schema.items, indent, resolveRef, preserveRefs)
+    // A union item (an enum, a nullable) must be parenthesised: `'a' | 'b'[]` is `'a' | ('b'[])`.
+    return /^[^{]*\|/.test(item) ? `(${item})[]` : `${item}[]`
   }
 
   if (schema.enum) {

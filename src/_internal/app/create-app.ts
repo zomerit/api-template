@@ -54,8 +54,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   const app = express()
   const apiRouter = express.Router()
 
-  // ⭐ REQUIRED when running behind API Gateway or CloudFront
-  app.set('trust proxy', 1)
+  // ⭐ REQUIRED when running behind API Gateway or CloudFront (2 hops on containers: CloudFront + ALB)
+  app.set('trust proxy', config.trustProxyHops)
 
   // ───────────────────────────────────────────────
   // 1️⃣ Setup (source maps, JSON parsing, compression)
@@ -205,7 +205,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   apiRouter.use(router)
 
   // ───────────────────────────────────────────────
-  // 8️⃣.5 Preview routes — serve a project's built web/dist and trigger
+  // 8️⃣.5 Preview routes — serve a project's built preview bundle and trigger
   // preview builds. Outside the OpenAPI contract and mounted on the root app,
   // *before* apiRouter, so the public `/preview/*` and undocumented
   // `/api/preview/*` paths take priority over the generated catch-all.
