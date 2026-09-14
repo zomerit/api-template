@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.26",
+  "released": "2026-09-14",
+  "impact": "internal",
+  "title": "Smarter Traffic Handling Behind Proxies",
+  "summary": "The app now correctly identifies individual visitors when running behind multiple network layers, preventing unrelated users from sharing rate limits.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Users behind shared network edges no longer incorrectly share rate limit buckets"
+    },
+    {
+      "kind": "improvement",
+      "text": "Proxy hop count is now configurable via an environment variable for flexible deployments"
+    }
+  ],
+  "breaking": []
+}
