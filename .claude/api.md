@@ -1,7 +1,6 @@
 # API conventions (backend)
 
-> Normative rules. Rationale lives in the RFCs: `docs/rfc/0012` (IDs, `HttpResponse`, schema/migrations,
-> enums), `0007` (OpenAPI contract & codegen), `0003` (template sync/upgrade).
+> Normative rules.
 
 ## OpenAPI — per-feature spec files
 
@@ -97,35 +96,3 @@ been provisioned — the Build server, a local checkout — the plugin falls bac
 transport that keeps objects on disk and serves them from api routes, so the same code runs
 unchanged once the service is enabled. Never work around a missing capability by inventing a
 URL or writing bytes yourself: if a call throws, the message says what is wrong.
-
----
-
-## Template sync
-
-`api/`, `web/`, and the workspace root are bootstrapped from `api-template`, `web-template`, and `workspace-template`, each versioned with annotated git tags (`v1.0`, `v1.1`, …). The template repos live **beside** the sapilon checkout at `~/Develop/templates/` — deliberately outside the monorepo, so npm treats them as standalone packages (inside the workspace, hoisted `node_modules` masked missing dependencies).
-
-**Bootstrap** a new project (from inside the template repo): `./bootstrap.sh <target-dir>` — copies tracked files honouring `.templateignore` and writes `<target-dir>/.base-version` (the base tag/SHA `upgrade.sh` diffs from).
-
-> `.templateignore` — glob patterns (one per line, `#` comments) of files that must never reach bootstrapped projects. Update it when adding a sapilon-specific file that should stay out of the template (e.g. `scripts/*`, `src/features/jobs/*`).
-
-**Upgrade** an existing project — 3-way merge of template changes:
-
-```bash
-~/Develop/templates/api-template/upgrade.sh api/ ~/Develop/templates/api-template v1.2
-~/Develop/templates/web-template/upgrade.sh web/ ~/Develop/templates/web-template v1.2
-~/Develop/templates/workspace-template/upgrade.sh . ~/Develop/templates/workspace-template v1.2
-```
-
-Rules: `_internal/` is taken wholesale (never merged); added files copied only if absent (no overwrite); modified files 3-way-merged via `git merge-file` (conflicts left in-place, printed as `CONFLICT: <file>`); deleted files removed; `.templateignore` files skipped. Resolve conflicts and commit after.
-
-**Release** a new **platform** version (from the sapilon repo root). Versioning is **lockstep**: the three templates share one version. Each release computes a single unified tag — `max(latest tag across the three) + 1` minor, starting the unified stream at `v2.0` (a deliberate break from the old per-repo `v1.x` streams) — and tags **all three** repos with it.
-
-```bash
-bash scripts/release-templates.sh                # release the platform (one version, all three)
-bash scripts/release-templates.sh --skip-check   # skip unit tests + smoke
-bash scripts/release-templates.sh --impact internal  # override release-notes impact
-```
-
-The `--api-only` / `--web-only` / `--workspace-only` flags are **gone** — a lockstep release is atomic. Which templates changed is detected automatically (HEAD vs their latest tag): only changed templates run `scripts/smoke.sh` and get a `.template-notes/<tag>.json`; unchanged templates are tagged at the same HEAD (tag-only). If nothing changed, the script exits without releasing.
-
-Templates are resolved at `../templates/` relative to the sapilon root (override with `TEMPLATES_ROOT=`). The script: aborts on uncommitted changes in any template; syncs each convention doc from sapilon `.claude/` into the template's `.claude/` (web.md / api.md / agent.md), committing it if changed (a doc change counts as a change); runs sapilon's own `npm run test:unit` (the `_internal` snapshotted into the templates comes from this repo, so a red monorepo means a broken snapshot); smoke-checks changed templates before creating any tags (each smoke run includes that template's own `npm test`) (web-template's smoke additionally does an **isolated** `npm ci` + build from a `git archive` of HEAD in a temp dir, catching deps missing from the template's own `package.json`/lock); generates release notes per changed template; tags all three with the unified version and pushes commits + tags to `origin`; then emits **one** platform-level broadcast (`announce-platform-release.ts`) aggregating the changed templates' notes — replacing the old per-template announcements.
