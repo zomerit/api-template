@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.29",
+  "released": "2026-09-16",
+  "impact": "internal",
+  "title": "Internal Documentation Cleanup",
+  "summary": "Internal developer documentation was tidied up with no changes to app functionality.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Internal developer docs streamlined for clarity and accuracy."
+    }
+  ],
+  "breaking": []
+}
