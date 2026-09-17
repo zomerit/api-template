@@ -32,8 +32,10 @@ paths:
                     format: uuid
                   firstName:
                     type: string
+                    nullable: true
                   lastName:
                     type: string
+                    nullable: true
                   photo:
                     type: string
                     nullable: true

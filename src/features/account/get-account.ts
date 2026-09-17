@@ -11,5 +11,6 @@ export default async (req: GetAccountRequest): Promise<GetAccountResponse> => {
   if (!account) {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Account not found, Authentication is required')
   }
-  return account
+  // `email` is nullable in the table but always set for an account that can sign in.
+  return { ...account, email: account.email ?? '' }
 }

@@ -38,9 +38,11 @@ export const openapi = {
                     },
                     firstName: {
                       type: 'string',
+                      nullable: true,
                     },
                     lastName: {
                       type: 'string',
+                      nullable: true,
                     },
                     photo: {
                       type: 'string',
@@ -236,9 +238,16 @@ export const openapi = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['sid'],
+                description:
+                  'Either `code` + `codeVerifier` (a PKCE login: the browser redeems the authorization code with the verifier it kept), or `sid` (the legacy exchange token the callback minted).',
                 properties: {
                   sid: {
+                    type: 'string',
+                  },
+                  code: {
+                    type: 'string',
+                  },
+                  codeVerifier: {
                     type: 'string',
                   },
                 },
@@ -261,6 +270,16 @@ export const openapi = {
               type: 'string',
             },
           },
+          {
+            name: 'codeChallenge',
+            in: 'query',
+            required: false,
+            description:
+              'PKCE S256 code challenge. With it, the callback hands the code back to the browser to redeem.',
+            schema: {
+              type: 'string',
+            },
+          },
         ],
         responses: {
           '200': {
@@ -269,10 +288,15 @@ export const openapi = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['authorizeUrl'],
+                  required: ['authorizeUrl', 'state'],
                   properties: {
                     authorizeUrl: {
                       type: 'string',
+                    },
+                    state: {
+                      type: 'string',
+                      description:
+                        "The OIDC state sent to the provider; the browser checks the callback's state against it.",
                     },
                   },
                 },

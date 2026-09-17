@@ -1,10 +1,4 @@
+# Files that stay in the template repo and never reach a bootstrapped project.
 .upstream-sync
-src/features/project/*
-src/features/ai/*
-src/features/aws/*
-src/features/command/*
-src/features/jobs/*
-src/features/user-context/*
-src/core/activity-command-handler.ts
 scripts/smoke.sh
 .template-notes/*

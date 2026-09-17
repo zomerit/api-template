@@ -20,8 +20,8 @@ export type GetAccountRequest = HttpRequest & {
 
 export type GetAccountDto = {
   id: string
-  firstName?: string
-  lastName?: string
+  firstName?: string | null
+  lastName?: string | null
   photo?: string | null
   email: string
   title?: string
@@ -95,7 +95,9 @@ export type GetDefaultResponse = GetDefaultDto | HttpResponse
 export type SessionRequest = HttpRequest & {
   params: never
   body: {
-    sid: string
+    sid?: string
+    code?: string
+    codeVerifier?: string
   }
 }
 
@@ -107,12 +109,15 @@ export type SessionResponse = SessionDto | HttpResponse
 export type GetAuthorizeUrlRequest = HttpRequest & {
   params: {
     back?: string
+    codeChallenge?: string
   }
   body: never
 }
 
 export type GetAuthorizeUrlDto = {
   authorizeUrl: string
+  /** The OIDC state sent to the provider; the browser checks the callback's state against it. */
+  state: string
 }
 export type GetAuthorizeUrlResponse = GetAuthorizeUrlDto | HttpResponse
 
