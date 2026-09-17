@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.34",
+  "released": "2026-09-17",
+  "impact": "internal",
+  "title": "Stricter automated testing guidelines",
+  "summary": "Internal testing rules have been tightened to prevent tests from silently using incorrect default settings when configuration is missing.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Automated tests now fail loudly if required settings are missing, preventing silent errors."
+    }
+  ],
+  "breaking": []
+}
