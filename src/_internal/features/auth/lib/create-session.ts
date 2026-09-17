@@ -11,19 +11,19 @@ import { v4 as uuidv4 } from 'uuid'
 const EXCHANGE_TOKEN_TTL = '5m'
 
 /**
- * Create a new session for a user
+ * Create a new session for a user. It lasts `expiresIn` seconds — by default the configured
+ * session lifetime (`config.auth.sessionTtlSeconds`), not the identity provider's token lifetime.
  */
-
 export function createSession(args: {
   acc: string
   sub: string
   email: string
   firstName: string
   lastName: string
-  expiresIn: number
+  expiresIn?: number
   roles: string[]
 }): UserSession {
-  const { acc, sub, email, firstName, lastName, expiresIn, roles } = args
+  const { acc, sub, email, firstName, lastName, expiresIn = config.auth.sessionTtlSeconds, roles } = args
   const sid = uuidv4()
   const now = new Date()
   const expiresAt = new Date(now.getTime() + expiresIn * 1000)

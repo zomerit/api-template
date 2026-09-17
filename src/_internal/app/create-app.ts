@@ -16,7 +16,21 @@ import { securityHeaders } from './security-headers'
 import { logger } from './logger'
 
 export type CreateAppOptions = {
+  /**
+   * Routes outside the OpenAPI contract on the `/api` router — after auth and the streaming
+   * routes, before the request validator and the generated catch-all. They authenticate themselves.
+   */
   registerApiRoutes?: (router: express.Router) => void | Promise<void>
+  /**
+   * Routes on the root app, mounted just ahead of the `/api` router so they win over the
+   * generated catch-all — for paths that are not under `/api` at all (e.g. a public static bundle).
+   */
+  registerAppRoutes?: (app: express.Application) => void | Promise<void>
+}
+
+/** The connection string with its password masked, safe to put in a log line. */
+function redactDatabaseUrl(url: string): string {
+  return url.replace(/(\/\/[^:/@]+:)[^@]*@/, '$1***@')
 }
 
 export async function createApp(options: CreateAppOptions = {}): Promise<express.Application> {
@@ -36,12 +50,12 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
             'PostgreSQL is not running. To fix:\n' +
             '  1. Start PostgreSQL: cd database && docker-compose up -d\n' +
             '  2. Verify connection: docker ps | grep postgres\n\n' +
-            `Database URL: ${config.databaseUrl}`
+            `Database URL: ${redactDatabaseUrl(config.databaseUrl)}`
         )
       } else if (message.includes('authentication failed') || message.includes('FATAL')) {
         logger.error(
           '❌ Database authentication failed\n\n' +
-            `Database URL: ${config.databaseUrl}\n\n` +
+            `Database URL: ${redactDatabaseUrl(config.databaseUrl)}\n\n` +
             'Check that the credentials in your .env file match the database setup.'
         )
       } else {
@@ -73,8 +87,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   registerLocalFileRoutes(app)
 
   // Capture the raw request bytes alongside the parsed body so signature-verified webhook routes
-  // (e.g. the GitHub App webhook) can recompute an HMAC over the exact payload. The buffer is
-  // already held during parsing — this just keeps a reference, no extra copy or behaviour change.
+  // can recompute an HMAC over the exact payload. The buffer is already held during parsing —
+  // this just keeps a reference, no extra copy or behaviour change.
   app.use(
     express.json({
       limit: '5mb',
@@ -161,9 +175,6 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
     registerStreamingRoutes(apiRouter)
   }
 
-  const { registerIconRoutes } = await import('@/app/icon-routes')
-  registerIconRoutes(apiRouter)
-
   await options.registerApiRoutes?.(apiRouter)
 
   // ───────────────────────────────────────────────
@@ -205,13 +216,10 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   apiRouter.use(router)
 
   // ───────────────────────────────────────────────
-  // 8️⃣.5 Preview routes — serve a project's built preview bundle and trigger
-  // preview builds. Outside the OpenAPI contract and mounted on the root app,
-  // *before* apiRouter, so the public `/preview/*` and undocumented
-  // `/api/preview/*` paths take priority over the generated catch-all.
+  // 8️⃣.5 Root-level app routes — outside the OpenAPI contract and mounted on the
+  // root app *before* apiRouter, so they take priority over the generated catch-all.
   // ───────────────────────────────────────────────
-  const { registerPreviewRoutes } = await import('@/app/preview-routes')
-  registerPreviewRoutes(app)
+  await options.registerAppRoutes?.(app)
 
   app.use(apiRouter)
 
@@ -236,10 +244,13 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
     const status = err.status || HttpStatus.INTERNAL_SERVER_ERROR
     logger.error('❌ Unhandled error:', err)
     if (!res.headersSent) {
+      // A 4xx message is written for the caller; a 5xx one is whatever threw (a driver error, a
+      // file path) and stays in the log outside development.
+      const exposeMessage = status < HttpStatus.INTERNAL_SERVER_ERROR || config.env === ENVIRONMENT_DEVELOPMENT
       res.status(status).json({
         success: false,
         status,
-        message: err.message ?? 'Internal server error',
+        message: exposeMessage ? (err.message ?? 'Internal server error') : 'Internal server error',
         ...(config.env === ENVIRONMENT_DEVELOPMENT && { stack: err.stack }),
       })
     }

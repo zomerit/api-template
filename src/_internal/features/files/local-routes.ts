@@ -94,6 +94,13 @@ export function registerLocalFileRoutes(app: Express): void {
     if (!(await driver.exists(key))) return res.status(404).json({ message: 'That file could not be found.' })
 
     const [row] = await db.select().from(files).where(eq(files.key, key)).limit(1)
+    // Served from the app's own origin, and ahead of the app's security headers. The content type
+    // is whatever the uploader declared, so an uploaded HTML or SVG page must not run script here,
+    // where it could read the signed-in user's token: no sniffing, and a sandboxed document for
+    // anything a browser would execute. Passive types stay unsandboxed — a sandboxed PDF will not
+    // open in Chrome's viewer.
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    if (!row || ACTIVE_CONTENT_TYPE.test(row.contentType)) res.setHeader('Content-Security-Policy', 'sandbox')
     if (row) {
       res.setHeader('Content-Type', row.contentType)
       res.setHeader('Content-Disposition', `inline; filename="${row.filename}"`)
@@ -103,6 +110,9 @@ export function registerLocalFileRoutes(app: Express): void {
 
   logger.info(`Files: local transport active — objects under ${config.files.localDir}`)
 }
+
+/** Types a browser renders as a document that can run script. */
+const ACTIVE_CONTENT_TYPE = /^\s*(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml)\b/i
 
 function decodeKey(req: Request): string | null {
   try {

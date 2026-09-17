@@ -1,28 +1,29 @@
 import { HttpResponse, HttpStatus, TestRequest, TestResponse } from '@/generated'
 import { config } from '@/config'
+import { ENVIRONMENT_DEVELOPMENT } from '@/constants'
 import { getOrCreateAccount } from '@/features'
-import * as jwt from 'jsonwebtoken'
-import { createSession } from './lib'
+import { createSession, signSessionToken } from './lib'
 
 export default async (req: TestRequest): Promise<TestResponse> => {
-  if (process.env.NODE_ENV !== 'dev') {
+  if (config.env !== ENVIRONMENT_DEVELOPMENT) {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Unauthorized')
   }
 
-  const account = await getOrCreateAccount(req.body.email, null, null)
+  const account = await getOrCreateAccount(req.body.email)
 
   // Create a session for the user
   const session = createSession({
     acc: account.id,
     sub: account.id,
     email: req.body.email,
-    firstName: account.firstName,
-    lastName: account.lastName,
-    expiresIn: 15 * 60 * 1000, // 15 minutes
+    firstName: account.firstName ?? '',
+    lastName: account.lastName ?? '',
+    // The configured session lifetime, like a real sign-in: a shorter one would make the Build
+    // Server preview (signed in through this route on every boot) reload itself when it lapsed.
     roles: [],
   })
 
-  const token = jwt.sign(session, config.authTokenSecret)
+  const token = signSessionToken(session)
 
   return { token }
 }

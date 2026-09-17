@@ -1,5 +1,6 @@
 import { loadSsmParams } from '@internal/utils/load-ssm-params' // Import directly to avoid circular dependency
 import {
+  DEFAULT_SESSION_TTL_SECONDS,
   FILES_DEFAULT_ALLOWED_CONTENT_TYPES,
   SSM_PARAM__OIDC_ISSUER,
   SSM_PARAM_CORS_ALLOWED_ORIGINS,
@@ -16,12 +17,23 @@ import {
   SSM_PARAM_FILES_MODE,
   SSM_PARAM_FILES_PUBLIC_BASE,
   SSM_PARAM_FILES_QUOTA_GB,
+  SSM_PARAM_SESSION_TTL_SECONDS,
   SSM_PARAM_TOKEN_SECRET,
 } from '@/constants'
 import Joi from 'joi'
 import path from 'path'
 import { Client } from 'openid-client'
 import { initOidcConfig } from './init-oidc-config'
+
+export type OidcConfig = {
+  issuer: string
+  clientId: string
+  clientSecret: string
+  scopes: string
+  loginCallbackUrl: string
+  authTimeTolerance: number
+  client: Client
+}
 
 export type ConfigBase = {
   port: number
@@ -40,20 +52,21 @@ export type ConfigBase = {
   corsAllowedOrigins: string
   apiTextBodySizeLimit: string
   authTokenSecret: string
+  auth: {
+    /**
+     * Lifetime of a signed-in session, in seconds: the bearer token expires with it and the next
+     * api call answers 401, which sends the browser back through sign-in. Env `SESSION_TTL_SECONDS`
+     * or SSM `session-ttl-seconds`; 12 hours by default.
+     */
+    sessionTtlSeconds: number
+  }
   serverTimeZone: number
   databaseUrl: string
   cloudWatchLogPath: string
   httpRequestTimeout: number
 
-  oidc: {
-    issuer: string
-    clientId: string
-    clientSecret: string
-    scopes: string
-    loginCallbackUrl: string
-    authTimeTolerance: number
-    client: Client
-  }
+  /** Sign-in through the identity provider; `null` where none is configured (the Build Server, a local checkout). */
+  oidc: OidcConfig | null
 
   swagger: {
     title: string
@@ -114,6 +127,7 @@ type EnvVars = {
   HOME_PAGE_URL?: string
   DATABASE_URL?: string
   TOKEN_SECRET?: string
+  SESSION_TTL_SECONDS?: number
 } & NodeJS.ProcessEnv
 
 export type BaseConfigContext = {
@@ -133,6 +147,7 @@ const envVarsSchema = Joi.object()
     HOME_PAGE_URL: Joi.string(),
     DATABASE_URL: Joi.string(),
     TOKEN_SECRET: Joi.string(),
+    SESSION_TTL_SECONDS: Joi.number().integer().min(60),
     HAS_SSM_PARAMS: Joi.boolean().required(),
   })
   .unknown()
@@ -160,12 +175,18 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     runningOnLambda,
     trustProxyHops: envVars.TRUST_PROXY_HOPS === undefined ? 1 : +envVars.TRUST_PROXY_HOPS,
     projectName: envVars.PROJECT_NAME,
-    // Single public domain for web/api/ws routed by CloudFront (e.g. https://web.sapilon.com).
+    // Single public domain for web/api/ws routed by CloudFront (e.g. https://app.example.com).
     // Backward compatible with the legacy SSM param `home-page-url`.
     homePageUrl: envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ssmParams['home-page-url'],
     corsAllowedOrigins: ssmParams[SSM_PARAM_CORS_ALLOWED_ORIGINS],
     apiTextBodySizeLimit: '1mb',
     authTokenSecret: envVars.TOKEN_SECRET || ssmParams[SSM_PARAM_TOKEN_SECRET],
+    auth: {
+      sessionTtlSeconds:
+        Number(envVars.SESSION_TTL_SECONDS) ||
+        Number(ssmParams[SSM_PARAM_SESSION_TTL_SECONDS]) ||
+        DEFAULT_SESSION_TTL_SECONDS,
+    },
     serverTimeZone: 0, // GMT+0
     databaseUrl: envVars.DATABASE_URL || '',
     httpRequestTimeout: 10 * 60_000,
@@ -217,9 +238,13 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
   // TODO: `sslmode=no-verify` encrypts but skips certificate verification — switch to
   // `verify-full` with the RDS CA bundle once it's baked into the deploy artifacts.
   if (!envVars.DATABASE_URL && ssmParams[SSM_PARAM_DB_HOST]) {
-    config.databaseUrl = `postgresql://${ssmParams[SSM_PARAM_DB_USER]}:${ssmParams[SSM_PARAM_DB_PASS]}@${
-      ssmParams[SSM_PARAM_DB_HOST]
-    }:${ssmParams[SSM_PARAM_DB_PORT]}/${ssmParams[SSM_PARAM_DB_NAME]}?sslmode=no-verify`
+    // Credentials are percent-encoded: a generated password may hold `@`, `:`, `/` or `#`, which
+    // would otherwise split the URL in the wrong place (pg decodes them back).
+    const user = encodeURIComponent(ssmParams[SSM_PARAM_DB_USER])
+    const pass = encodeURIComponent(ssmParams[SSM_PARAM_DB_PASS])
+    config.databaseUrl = `postgresql://${user}:${pass}@${ssmParams[SSM_PARAM_DB_HOST]}:${
+      ssmParams[SSM_PARAM_DB_PORT]
+    }/${ssmParams[SSM_PARAM_DB_NAME]}?sslmode=no-verify`
   }
 
   if (ssmParams[SSM_PARAM__OIDC_ISSUER]) {

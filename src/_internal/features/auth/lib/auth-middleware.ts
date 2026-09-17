@@ -1,9 +1,8 @@
 import { logger } from '@/app'
-import { UserSession } from '@/generated'
 import { createOperationMatcher } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
-import jwt from 'jsonwebtoken' // or your own auth logic
 import { OpenAPI } from 'openapi-types'
+import { verifySessionToken } from './session-token'
 
 export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): RequestHandler {
   // Matchers are precompiled once; the per-request match is stashed on `req`
@@ -40,14 +39,15 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
       return res.status(401).json({ error: 'Missing or invalid Authorization header' })
     }
 
-    // 4. Verify token
+    // 4. Verify token — signature and expiry. A 401 on a request that carried a token is what
+    // sends the browser back through sign-in.
     const [, token] = header.split(' ')
-    try {
-      req.user = jwt.verify(token, jwtSecret) as UserSession
-    } catch {
-      logger.warn(`Invalid token, url: ${req.url}`)
-      return res.status(401).json({ error: 'Invalid token' })
+    const session = verifySessionToken(token, jwtSecret)
+    if (!session) {
+      logger.debug(`Invalid or expired token, url: ${req.url}`)
+      return res.status(401).json({ error: 'Invalid or expired token' })
     }
+    req.user = session
 
     // 5. Role-based check
     const requiredRoles = operation['x-roles'] || []

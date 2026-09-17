@@ -3,6 +3,7 @@ import { coerceParamValue, createOperationMatcher, type OperationMatch } from '@
 import express, { Request, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
 import { logger } from './logger'
+import { reportServerError } from './monitor-reporter'
 
 /**
  * Initializes an Express router that dynamically maps OpenAPI paths to handler modules.
@@ -16,8 +17,9 @@ export function createRouter(openapi: OpenAPI.Document) {
 
   // Catch-all route for all API requests defined in OpenAPI
   router.use(async (req: Request, res: Response) => {
+    let found: OperationMatch | null = null
     try {
-      const found: OperationMatch | null = req.operationMatch ?? findOperation(req.method, req.path)
+      found = req.operationMatch ?? findOperation(req.method, req.path)
       if (!found) {
         logger.warn(`No handler found for ${req.method} ${req.path}`)
         if (!res.headersSent) {
@@ -52,7 +54,7 @@ export function createRouter(openapi: OpenAPI.Document) {
         return
       }
 
-      const handler = handlers[operationId]
+      const handler = (handlers as Record<string, ((request: unknown) => Promise<unknown>) | undefined>)[operationId]
       if (typeof handler !== 'function') {
         if (!res.headersSent) {
           return res
@@ -62,7 +64,7 @@ export function createRouter(openapi: OpenAPI.Document) {
         return
       }
 
-      const response = await handler(request)
+      const response = (await handler(request)) as HttpResponse | undefined
 
       if (res.headersSent) return
 
@@ -98,6 +100,9 @@ export function createRouter(openapi: OpenAPI.Document) {
           : new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, 'Internal server error')
         res.status(response.status).send(response.body)
       }
+      // A handler that threw never reaches the app's error middleware — the 500 is answered
+      // here — so this is where it has to be reported. The spec path is the route pattern.
+      reportServerError(error, req, found?.apiPath)
     }
   })
 

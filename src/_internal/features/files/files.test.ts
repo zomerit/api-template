@@ -12,14 +12,14 @@ type FileRow = Record<string, unknown> & { key?: string; status?: string; visibi
 const { localDir, FILE_ID, filesConfig, state, thenable } = vi.hoisted(() => {
   const filesConfig = {
     mode: 'local' as 'local' | 's3',
-    appKey: 'otopic',
+    appKey: 'my-app',
     bucket: '',
     publicBaseUrl: '',
     maxSizeMb: 25,
     quotaGb: 10,
     // Set from the shipped default in `beforeEach`, which can reach the real constant.
     allowedContentTypes: '',
-    localDir: `${process.env.TMPDIR ?? '/tmp'}/sapilon-files-caps-${process.pid}`,
+    localDir: `${process.env.TMPDIR ?? '/tmp'}/app-files-caps-${process.pid}`,
     urlTtlSeconds: 900,
   }
 
@@ -118,7 +118,7 @@ describe('createUpload', () => {
     })
 
     expect(state.rows[0]).toMatchObject({
-      key: `otopic/private/${FILE_ID}/receipt.pdf`,
+      key: `my-app/private/${FILE_ID}/receipt.pdf`,
       status: 'pending',
       visibility: 'private',
       entityTable: 'topics',
@@ -163,7 +163,7 @@ describe('completeUpload', () => {
 
   it('flips the row to ready once the object is there', async () => {
     const { fileId } = await createUpload({ filename: 'receipt.pdf', contentType: 'application/pdf', sizeBytes: 1024 })
-    await driver.put(state.rows[0].key, Buffer.from('pdf-bytes'), 'application/pdf')
+    await driver.put(state.rows[0].key!, Buffer.from('pdf-bytes'), 'application/pdf')
 
     const ref = await completeUpload(fileId)
     expect(ref).toMatchObject({ id: FILE_ID, filename: 'receipt.pdf', status: 'ready', sizeBytes: 1024 })
@@ -171,7 +171,7 @@ describe('completeUpload', () => {
 
   it('is idempotent', async () => {
     await createUpload({ filename: 'receipt.pdf', contentType: 'application/pdf', sizeBytes: 1024 })
-    await driver.put(state.rows[0].key, Buffer.from('pdf-bytes'), 'application/pdf')
+    await driver.put(state.rows[0].key!, Buffer.from('pdf-bytes'), 'application/pdf')
 
     await completeUpload(FILE_ID)
     await expect(completeUpload(FILE_ID)).resolves.toMatchObject({ status: 'ready' })
@@ -221,7 +221,7 @@ describe('saveFile → getFileUrl → deleteFile', () => {
     const ref = await saveFile({ data: 'id,name\n1,Ada\n', filename: 'export.csv', contentType: 'text/csv' })
     expect(ref).toMatchObject({ status: 'ready', filename: 'export.csv', contentType: 'text/csv' })
 
-    const key = state.rows[0].key
+    const key = state.rows[0].key!
     expect(await driver.exists(key)).toBe(true)
 
     const url = await getFileUrl(ref.id)
@@ -237,7 +237,7 @@ describe('saveFile → getFileUrl → deleteFile', () => {
     const ref = await saveFile({ data: 'x', filename: 'logo.png', contentType: 'image/png', visibility: 'public' })
     const url = await getFileUrl(ref.id)
 
-    expect(state.rows[0].key).toBe(`otopic/public/${FILE_ID}/logo.png`)
+    expect(state.rows[0].key).toBe(`my-app/public/${FILE_ID}/logo.png`)
     expect(url).not.toContain('token=')
   })
 

@@ -1,7 +1,7 @@
 import { db } from '@/app'
 import { config } from '@/config'
 import { filesDriver } from './drivers'
-import { buildFileKey, newFileId, sanitizeFilename, validateUpload } from './lib'
+import { buildFileKey, newFileId, sanitizeFilename, sweepAbandonedUploadsInBackground, validateUpload } from './lib'
 import { files } from './schema'
 import type { CreateUploadArgs, CreateUploadResult } from './types'
 
@@ -20,6 +20,8 @@ export async function createUpload(args: CreateUploadArgs): Promise<CreateUpload
   const visibility = args.visibility ?? 'private'
   const filename = sanitizeFilename(args.filename)
 
+  // Reservations nobody completed would otherwise hold quota forever.
+  sweepAbandonedUploadsInBackground()
   await validateUpload(args.contentType, args.sizeBytes)
 
   const fileId = await newFileId()

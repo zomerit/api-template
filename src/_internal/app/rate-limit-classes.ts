@@ -7,7 +7,9 @@ import { OpenAPI } from 'openapi-types'
 
 export type RouteClass = 'auth' | 'public' | 'authed'
 
-const AUTH_PATH_PREFIX = '/auth'
+// Matched on the served path, which carries the `/api` prefix codegen adds to every spec path
+// (`/api/auth/callback`); the bare form is accepted too.
+const AUTH_PATH = /^(\/api)?\/auth(\/|$)/
 
 // Same graduated behaviour the single global limiter had before RFC 0062 §5 split it by
 // class: real limits apply in deployed environments; local dev gets a large multiplier so
@@ -22,7 +24,7 @@ const DEV_LIMIT_MULTIPLIER = 100
  * classic brute-force target.
  */
 export function resolveRouteClass(apiPath: string, operation: ApiOperation | undefined): RouteClass {
-  if (apiPath.startsWith(AUTH_PATH_PREFIX)) return 'auth'
+  if (AUTH_PATH.test(apiPath)) return 'auth'
   const requiresAuth = (operation?.security ?? []).some((s) => s.bearerAuth)
   return requiresAuth ? 'authed' : 'public'
 }

@@ -4,12 +4,15 @@ export const ORIGIN_HEADER_VALUE = 'api'
 export const OIDC_AUTH_TIME_TOLERANCE = 5 // seconds
 export const WEB_LOGIN_CALLBACK_PATH = 'login-callback'
 export const API_LOGIN_CALLBACK_PATH = 'api/auth/callback'
+/** How long a sign-in lasts before the bearer token expires and the user signs in again. */
+export const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60
 
 // General SSM parameters
 export const SSM_PARAM_DOMAIN_NAME = 'domain-name'
 export const SSM_PARAM_CORS_ALLOWED_ORIGINS = 'cors-allowed-origins'
 export const SSM_PARAM_DATABASE_URL = 'database-url'
 export const SSM_PARAM_TOKEN_SECRET = 'token-secret'
+export const SSM_PARAM_SESSION_TTL_SECONDS = 'session-ttl-seconds'
 // RFC 0062 §5 — comma-separated extra CSP sources a pack/integration needs (0052 seam).
 export const SSM_PARAM_CSP_ALLOWLIST = 'csp-allowlist'
 

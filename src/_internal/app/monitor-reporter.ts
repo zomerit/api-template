@@ -73,8 +73,11 @@ function throttled(key: string): boolean {
 /**
  * Report an unhandled route error. Silent when the service carries no ingest config — which
  * is every local run and every non-Sapilon deployment.
+ *
+ * `routeOverride` is a route *pattern* the caller already resolved (the OpenAPI path, e.g.
+ * `/api/tasks/{taskId}`) for requests Express never matched to a `req.route`.
  */
-export function reportServerError(err: unknown, req: Request): void {
+export function reportServerError(err: unknown, req: Request, routeOverride?: string): void {
   const config = readConfig()
   if (!config) return
 
@@ -86,7 +89,7 @@ export function reportServerError(err: unknown, req: Request): void {
     const errorType = error?.name || 'Error'
     const message = error?.message || 'Unhandled server error'
     const frames = extractFrames(error?.stack)
-    const route = routePattern(req)
+    const route = routeOverride ?? routePattern(req)
     if (throttled(`${errorType}|${message}|${frames[0] ?? ''}`)) return
 
     void fetch(config.url, {

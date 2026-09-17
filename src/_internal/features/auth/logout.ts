@@ -9,14 +9,15 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
   logger.info(`Logout requested for user ${req.user.email} (sid: ${req.user.sid})`)
 
   // Generate OIDC end session URL
-  if (!config.oidc || !config.oidc.client) {
+  const oidc = config.oidc
+  if (!oidc?.client) {
     logger.error('OIDC client not initialized')
     throw new Error('OIDC client not configured')
   }
 
   try {
-    const url = config.oidc.client.endSessionUrl({
-      redirect_uri: config.oidc.loginCallbackUrl,
+    const url = oidc.client.endSessionUrl({
+      redirect_uri: oidc.loginCallbackUrl,
       post_logout_redirect_uri: config.homePageUrl,
       response_type: 'code',
       state: crypto.randomUUID(),

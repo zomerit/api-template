@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 // `vi.hoisted` runs before the mock factories, which is the only way they can share a value
 // with the test body — a plain `const` up here is still in its temporal dead zone by then.
 const { localDir } = vi.hoisted(() => ({
-  localDir: `${process.env.TMPDIR ?? '/tmp'}/sapilon-files-test-${process.pid}`,
+  localDir: `${process.env.TMPDIR ?? '/tmp'}/app-files-test-${process.pid}`,
 }))
 
 vi.mock('@/config', () => ({

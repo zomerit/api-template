@@ -7,6 +7,7 @@
  *   getFileUrl / getFile            reads, behind the app's own authorization check
  *   bindFile                        soft-link a file to the app entity it belongs to
  *   deleteFile                      removes the object and its row together
+ *   sweepAbandonedUploads           clears never-completed uploads (also runs from createUpload)
  *
  * Never store file bytes in Postgres, never write to local disk outside this plugin, and never
  * add a storage vendor's SDK or keys — there is no credential to hold. Files are private by
@@ -23,7 +24,7 @@ export { saveFile } from './save-file'
 export { getFile, getFileUrl } from './get-file-url'
 export { deleteFile } from './delete-file'
 export { registerLocalFileRoutes } from './local-routes'
-export { storageUsedBytes } from './lib'
+export { storageUsedBytes, sweepAbandonedUploads } from './lib'
 export { FileServiceError } from './errors'
 export { fileStatus, fileVisibility, files, type FileRow } from './schema'
 export type {

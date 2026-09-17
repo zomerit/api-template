@@ -37,6 +37,23 @@ async function bootstrap(): Promise<ProxyHandler> {
   return serverlessExpress({ app }) as unknown as ProxyHandler
 }
 
+/** The project's background-job seam, `src/features/jobs`. */
+type JobsModule = {
+  isJobEvent: (event: unknown) => boolean
+  handleJobEvent: (event: never) => Promise<void>
+}
+
+/**
+ * `src/features/jobs` belongs to the project, and a project can be without it (it was left out of
+ * bootstrapped projects for a time). Such a project must still build: the typecheck doesn't insist
+ * on the module here, and `tsup.config.ts` bundles an empty stand-in when the folder is missing.
+ */
+async function loadJobs(): Promise<JobsModule> {
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- the module is optional, see above
+  // @ts-ignore -- resolves in projects that have src/features/jobs; the build stubs it elsewhere
+  return (await import('@/features/jobs')) as JobsModule
+}
+
 /** API Gateway WebSocket events carry a connectionId; HTTP events never do. */
 type WebSocketEvent = { requestContext: { connectionId: string; routeKey: string } }
 
@@ -47,10 +64,10 @@ function isWebSocketEvent(event: unknown): event is WebSocketEvent {
 
 export const handler = async (event: APIGatewayProxyEvent, context: Context) => {
   // Handle async background jobs (invoked directly by Lambda InvokeCommand)
-  const { isJobEvent, handleJobEvent } = await import('@/features/jobs')
+  const { isJobEvent, handleJobEvent } = await loadJobs()
   if (isJobEvent(event)) {
     await ensureConfig()
-    await handleJobEvent(event)
+    await handleJobEvent(event as never)
     return { statusCode: 200 }
   }
 

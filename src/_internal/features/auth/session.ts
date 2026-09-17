@@ -1,15 +1,29 @@
 import { logger } from '@/app'
-import { config } from '@/config'
 import { HttpResponse, HttpStatus, SessionRequest, SessionResponse } from '@/generated'
-import * as jwt from 'jsonwebtoken'
-import { verifySessionExchangeToken } from './lib'
+import { signSessionToken, verifySessionExchangeToken } from './lib'
+import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 export default async (req: SessionRequest): Promise<SessionResponse> => {
-  const { sid } = req.body
+  const { sid, code, codeVerifier } = req.body
 
-  // `sid` is a short-lived signed exchange token minted by the login callback —
+  // PKCE: the browser redeems the authorization code with the verifier only it holds.
+  if (code || codeVerifier) {
+    if (!code || !codeVerifier) {
+      return new HttpResponse(HttpStatus.BAD_REQUEST, 'Both code and codeVerifier are required')
+    }
+    try {
+      const session = await signInWithAuthorizationCode(code, codeVerifier)
+      return { token: signSessionToken(session) }
+    } catch (error) {
+      logSignInFailure('auth/session', error)
+      // A spent, expired or foreign code, or a verifier that does not match — sign in again.
+      return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Sign-in could not be completed. Please try again.')
+    }
+  }
+
+  // Legacy: `sid` is a short-lived signed exchange token minted by the login callback —
   // stateless, so this request may land on any process/container.
-  const session = verifySessionExchangeToken(sid)
+  const session = sid ? verifySessionExchangeToken(sid) : null
 
   if (!session) {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Session not found')
@@ -21,7 +35,5 @@ export default async (req: SessionRequest): Promise<SessionResponse> => {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Session expired')
   }
 
-  const token = jwt.sign(session, config.authTokenSecret)
-
-  return { token }
+  return { token: signSessionToken(session) }
 }

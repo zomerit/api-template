@@ -24,7 +24,11 @@ export async function startServer() {
   // ECS/Fargate sends SIGTERM on deploy/scale-in (then SIGKILL after the stop
   // timeout) — stop accepting connections and let in-flight requests drain
   // instead of dropping them mid-response.
+  let shuttingDown = false
   const shutdown = (signal: string) => {
+    // A second signal (Ctrl-C twice, SIGTERM then SIGINT) must not close the server again.
+    if (shuttingDown) return
+    shuttingDown = true
     logger.info(`${signal} received — draining connections ...`)
     server.close(() => {
       logger.info('Server closed gracefully')

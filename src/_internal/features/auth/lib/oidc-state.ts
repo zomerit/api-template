@@ -6,26 +6,37 @@
  * pack `back` into `state` here and recover it in the callback to decide which app
  * origin to send the user back to. Without this, every login lands on the single
  * `homePageUrl`, regardless of which app (e.g. web) started it.
+ *
+ * A PKCE login marks the state too, so the callback knows the browser holds the code verifier
+ * and must redeem the code itself: `<nonce>.<back>.pkce` (either `back` or the mark may be absent).
  */
 
-/** Pack a CSRF nonce and the optional return origin into the OIDC `state` value. */
-export function encodeAuthState(back?: string): string {
+const PKCE_MARK = 'pkce'
+
+/** Pack a CSRF nonce, the optional return origin, and the PKCE mark into the OIDC `state` value. */
+export function encodeAuthState(back?: string, options?: { pkce?: boolean }): string {
   const nonce = crypto.randomUUID()
-  if (!back) return nonce
   // base64url is URL-safe and never contains '.', so it's a safe separator.
-  return `${nonce}.${Buffer.from(back).toString('base64url')}`
+  const packedBack = back ? Buffer.from(back).toString('base64url') : ''
+  if (options?.pkce) return `${nonce}.${packedBack}.${PKCE_MARK}`
+  return packedBack ? `${nonce}.${packedBack}` : nonce
 }
 
-/** Recover the return origin packed into `state` by {@link encodeAuthState}. */
-export function decodeAuthState(state: string): { back?: string } {
-  const idx = state.indexOf('.')
-  if (idx === -1) return {}
+/** Recover what {@link encodeAuthState} packed into `state`. */
+export function decodeAuthState(state: string): { back?: string; pkce: boolean } {
+  const [, packedBack, mark] = state.split('.')
+  const pkce = mark === PKCE_MARK
+  if (!packedBack) return { pkce }
   try {
-    const back = Buffer.from(state.slice(idx + 1), 'base64url').toString('utf8')
-    return { back }
+    return { back: Buffer.from(packedBack, 'base64url').toString('utf8'), pkce }
   } catch {
-    return {}
+    return { pkce }
   }
+}
+
+/** A PKCE `code_challenge`: the base64url SHA-256 of the verifier (RFC 7636 §4.2). */
+export function isValidCodeChallenge(challenge: string): boolean {
+  return /^[A-Za-z0-9\-._~]{43,128}$/.test(challenge)
 }
 
 /**

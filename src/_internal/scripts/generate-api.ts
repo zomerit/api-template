@@ -158,6 +158,12 @@ function schemaToType(
     return 'unknown'
   }
 
+  // A lone `allOf` wraps a `$ref` so the property can also carry `nullable` (OpenAPI 3.0 ignores
+  // siblings of a bare `$ref`); it is that ref's type.
+  if (Array.isArray(schema.allOf) && schema.allOf.length === 1) {
+    return schemaToType(schema.allOf[0], indent, resolveRef, preserveRefs)
+  }
+
   if (schema.type === 'object' && schema.properties) {
     const required: string[] = schema.required ?? []
     const props = Object.entries<SpecNode>(schema.properties)
@@ -316,6 +322,34 @@ async function generateOpenapiSpec(openapi: SpecNode, urlPrefix = '/api') {
   console.log('  ✓ openapi-spec.ts')
 }
 
+// ─── Checks ───────────────────────────────────────────────────────────────────
+
+/**
+ * Generated names come from the last segment of an operationId — `tasks/get-list` gives
+ * `GetListRequest` and a handler import `get_list` — so two operations ending the same way would
+ * emit duplicate declarations that fail to compile far from the cause. Refuse them here instead.
+ */
+function assertUniqueOperationNames(openapi: SpecNode) {
+  const seen = new Map<string, string>()
+  const clashes: string[] = []
+  for (const methods of Object.values<SpecNode>(openapi.paths ?? {})) {
+    for (const def of Object.values<SpecNode>(methods)) {
+      const operationId: string | undefined = def?.operationId
+      if (!operationId) continue
+      const name = toPascalCase(operationId.split('/').pop()!)
+      const previous = seen.get(name)
+      if (previous && previous !== operationId) clashes.push(`  ${previous} and ${operationId} both generate ${name}`)
+      else seen.set(name, operationId)
+    }
+  }
+  if (clashes.length > 0) {
+    throw new Error(
+      `Operation ids must stay unique after their last "/" segment:\n${clashes.join('\n')}\n` +
+        'Rename one of each pair (e.g. tasks/get-task-list).'
+    )
+  }
+}
+
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 async function main() {
@@ -323,6 +357,7 @@ async function main() {
   console.log('Generating server files from OpenAPI spec...')
 
   const { spec, operationSourceMap } = await loadSpec(yamlPath)
+  assertUniqueOperationNames(spec)
 
   await generateApiContracts(spec)
   await generateOperationHandlers(spec, operationSourceMap)

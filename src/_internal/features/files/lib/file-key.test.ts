@@ -3,7 +3,7 @@ import { buildFileKey, sanitizeFilename } from './file-key'
 
 describe('buildFileKey', () => {
   it('lays the key out as <appKey>/<visibility>/<uuid>/<filename> (RFC 0073 §4)', () => {
-    expect(buildFileKey('otopic', 'private', 'abc-123', 'receipt.pdf')).toBe('otopic/private/abc-123/receipt.pdf')
+    expect(buildFileKey('my-app', 'private', 'abc-123', 'receipt.pdf')).toBe('my-app/private/abc-123/receipt.pdf')
   })
 
   it('keeps the key on one path level per segment even when the filename carries a path', () => {

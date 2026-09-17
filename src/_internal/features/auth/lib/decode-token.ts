@@ -1,21 +1,28 @@
 import { logger } from '@/app'
-import { assert } from 'console'
+import jwt from 'jsonwebtoken'
 import { Claim, TokenHeader } from '../types'
 import { getPublicKeys } from './get-public-keys'
-import { verifyPromised } from './verify-promised'
+
+/** Rejects the token. A thrown `Error` (not a string) so the callback can report `error.message`. */
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message)
+}
+
+const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, '')
 
 export async function decodeToken(issuer: string, authTimeTolerance: number, token: string) {
   const tokenSections = (token || '').split('.')
-  assert(tokenSections.length > 1, 'requested token is invalid')
+  check(tokenSections.length > 1, 'requested token is invalid')
 
   const headerJSON = Buffer.from(tokenSections[0], 'base64').toString('utf8')
   const header = JSON.parse(headerJSON) as TokenHeader
 
-  const keys = await getPublicKeys(issuer)
-  const key = keys[header.kid]
-  assert(key, 'claim made for unknown kid')
+  // A kid we have not seen is usually a rotated signing key — refetch the key set once.
+  let key = (await getPublicKeys(issuer))[header.kid]
+  if (!key) key = (await getPublicKeys(issuer, { refresh: true }))[header.kid]
+  check(key, 'claim made for unknown kid')
 
-  const claim = (await verifyPromised(token, key.pem)) as Claim
+  const claim = jwt.verify(token, key.pem, { algorithms: ['RS256'] }) as Claim
   logger.silly('claim:' + JSON.stringify(claim))
 
   const currentSeconds = Math.floor(new Date().valueOf() / 1000)
@@ -26,11 +33,11 @@ export async function decodeToken(issuer: string, authTimeTolerance: number, tok
         claim.auth_time * 1000
       )}`
     )
-    throw 'claim is expired or invalid'
+    throw new Error('claim is expired or invalid')
   }
-  assert(claim.iss === issuer, 'claim issuer is invalid')
-  assert(claim.token_use === 'id', 'claim use is not access')
-  assert(claim.email, 'claim email expected')
+  check(withoutTrailingSlash(claim.iss ?? '') === withoutTrailingSlash(issuer), 'claim issuer is invalid')
+  check(claim.token_use === 'id', 'claim use is not id')
+  check(claim.email, 'claim email expected')
 
   return claim
 }

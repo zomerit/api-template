@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { decodeAuthState, encodeAuthState, isValidCodeChallenge } from './oidc-state'
+
+describe('OIDC state', () => {
+  it('round-trips the return origin and the PKCE mark', () => {
+    expect(decodeAuthState(encodeAuthState('https://app.example.com/tasks', { pkce: true }))).toEqual({
+      back: 'https://app.example.com/tasks',
+      pkce: true,
+    })
+    expect(decodeAuthState(encodeAuthState(undefined, { pkce: true }))).toEqual({ pkce: true })
+  })
+
+  // States minted before PKCE — `<nonce>` or `<nonce>.<back>` — still decode as the legacy flow.
+  it('reads the legacy shapes as non-PKCE', () => {
+    const withBack = encodeAuthState('https://app.example.com')
+    expect(withBack.split('.')).toHaveLength(2)
+    expect(decodeAuthState(withBack)).toEqual({ back: 'https://app.example.com', pkce: false })
+    expect(decodeAuthState(encodeAuthState())).toEqual({ pkce: false })
+  })
+
+  it('accepts only RFC 7636 challenge characters and lengths', () => {
+    expect(isValidCodeChallenge('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM')).toBe(true)
+    expect(isValidCodeChallenge('too-short')).toBe(false)
+    expect(isValidCodeChallenge(`${'a'.repeat(42)}/`)).toBe(false)
+  })
+})
