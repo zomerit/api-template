@@ -24,7 +24,7 @@ doubled `/api/api/...`, so every hand-written or service-to-service call to the 
 
 ## Database — IDs
 
-Always use UUID v7 for every primary and foreign key `id` column — `uuid().default(sql\`gen_uuid_v7()\`)`(time-ordered, keeps B-tree indexes sequential). Never`integer()`autoincrement; FK columns referencing an`id`must also be`uuid()`.
+Every primary and foreign key `id` column is a UUID v7 — ``uuid().default(sql`gen_uuid_v7()`)`` (time-ordered, keeps B-tree indexes sequential). Never `integer()` autoincrement; an FK column referencing an `id` is `uuid()` too.
 
 ## Returning HTTP responses
 
@@ -96,3 +96,16 @@ been provisioned — the Build server, a local checkout — the plugin falls bac
 transport that keeps objects on disk and serves them from api routes, so the same code runs
 unchanged once the service is enabled. Never work around a missing capability by inventing a
 URL or writing bytes yourself: if a call throws, the message says what is wrong.
+
+## Testing
+
+Tests are keyed to features **by path** (RFC 0039): the Tests page maps each file to a feature and a layer from where it lives, so a test anywhere else counts toward nothing.
+
+- **unit** — `lib/` logic, at `src/features/<name>/lib/<fn>.test.ts` beside the helper, run by `npm test` (vitest, node). That config excludes contract suites — they need a live api.
+- **api (contract)** — `src/features/<name>/tests/<case>.test.ts`, run by `npm run test:api` (`scripts/test-api.sh`): a fresh `test_*` database, the schema built from scratch, `scripts/seed-test.ts`, a live api, all torn down afterwards.
+
+**A contract test tests the contract.** For each operation in the feature's `openapi.yaml`: status codes, response shape, **authorization** (another account's resources must 404/403) and input validation. Call the live api with `fetch` against `process.env.TEST_BASE_URL`, paths including the `/api` prefix — never import handlers directly.
+
+**Deterministic data.** Tests rely only on seeded rows and rows they create themselves. When a feature's tests need data, extend `seedFeatures()` in `scripts/seed-test.ts` in the same change — never assume rows a working database happens to contain, never depend on test order.
+
+**When you edit a feature that has tests, leave them green** — run its unit and contract tests before you finish.
