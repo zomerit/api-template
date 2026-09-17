@@ -104,7 +104,7 @@ Tests are keyed to features **by path** (RFC 0039): the Tests page maps each fil
 - **unit** — `lib/` logic, at `src/features/<name>/lib/<fn>.test.ts` beside the helper, run by `npm test` (vitest, node). That config excludes contract suites — they need a live api.
 - **api (contract)** — `src/features/<name>/tests/<case>.test.ts`, run by `npm run test:api` (`scripts/test-api.sh`): a fresh `test_*` database, the schema built from scratch, `scripts/seed-test.ts`, a live api, all torn down afterwards.
 
-**A contract test tests the contract.** For each operation in the feature's `openapi.yaml`: status codes, response shape, **authorization** (another account's resources must 404/403) and input validation. Call the live api with `fetch` against `process.env.TEST_BASE_URL`, paths including the `/api` prefix — never import handlers directly.
+**A contract test tests the contract.** For each operation in the feature's `openapi.yaml`: status codes, response shape, **authorization** (another account's resources must 404/403) and input validation. Call the live api with `fetch` against `process.env.TEST_BASE_URL`, paths including the `/api` prefix — never import handlers directly. **Never give `TEST_BASE_URL` a fallback** (`?? 'http://localhost:3400'`): throw when it is unset (Don't guess).
 
 **Deterministic data.** Tests rely only on seeded rows and rows they create themselves. When a feature's tests need data, extend `seedFeatures()` in `scripts/seed-test.ts` in the same change — never assume rows a working database happens to contain, never depend on test order.
 
