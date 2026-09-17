@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "version": "v2.33",
+  "released": "2026-09-17",
+  "impact": "visible",
+  "title": "Safer logins and better stability",
+  "summary": "This update improves sign-in security, prevents sensitive information from leaking in error messages, and fixes several reliability issues in the background job system and server shutdown handling.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Sign-in flow is more secure with improved authorization code handling"
+    },
+    {
+      "kind": "fix",
+      "text": "Server error details are now hidden from end users in production"
+    },
+    {
+      "kind": "fix",
+      "text": "Background jobs now work correctly in newly created projects"
+    },
+    {
+      "kind": "improvement",
+      "text": "Session length is now configurable without a code change"
+    },
+    {
+      "kind": "fix",
+      "text": "Server no longer crashes when shut down twice in quick succession"
+    }
+  ],
+  "breaking": []
+}
