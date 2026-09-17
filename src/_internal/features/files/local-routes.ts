@@ -22,12 +22,19 @@ import { files } from './schema'
  */
 export function registerLocalFileRoutes(app: Express): void {
   if (config.files.mode !== 'local') return
+  // A provisioned server that fell back to `local` is misconfigured, not running a sandbox:
+  // these routes would write to a disk Lambda keeps read-only and container tasks don't share.
+  // Leave them unmounted and say why — `filesDriver()` refuses the same case at the call site.
+  if (config.files.provisionedEnv) {
+    logger.error('Files: no storage is provisioned for this environment — the local transport will not stand in.')
+    return
+  }
 
   const driver = new LocalFilesDriver()
   const maxBytes = config.files.maxSizeMb * 1024 * 1024
 
-  app.put(`${LOCAL_FILES_ROUTE}/:key`, async (req: Request, res: Response) => {
-    const key = decodeKey(req)
+  app.put(`${LOCAL_FILES_ROUTE}/*key`, async (req: Request, res: Response) => {
+    const key = fileKey(req)
     if (!key || !authorized(req, 'put', key)) return deny(res)
 
     let target: string
@@ -80,8 +87,8 @@ export function registerLocalFileRoutes(app: Express): void {
     })
   })
 
-  app.get(`${LOCAL_FILES_ROUTE}/:key`, async (req: Request, res: Response) => {
-    const key = decodeKey(req)
+  app.get(`${LOCAL_FILES_ROUTE}/*key`, async (req: Request, res: Response) => {
+    const key = fileKey(req)
     // A `public/*` key is served without a signature — that is what public visibility means.
     if (!key || (!isPublicKey(key) && !authorized(req, 'get', key))) return deny(res)
 
@@ -114,12 +121,19 @@ export function registerLocalFileRoutes(app: Express): void {
 /** Types a browser renders as a document that can run script. */
 const ACTIVE_CONTENT_TYPE = /^\s*(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml)\b/i
 
-function decodeKey(req: Request): string | null {
-  try {
-    return decodeURIComponent(String(req.params.key ?? '')) || null
-  } catch {
-    return null
-  }
+/**
+ * The object key the URL points at. A wildcard rather than a single `:key` because keys hold
+ * slashes: the driver percent-encodes them, but a proxy in front of the app may hand them back
+ * decoded — API Gateway's HTTP API does — which splits the one segment into several and leaves
+ * a `:key` route unmatched. Joining the wildcard's segments reads both forms identically.
+ *
+ * Express has already decoded each segment, so there is no second decode here: a filename
+ * holding a literal `%` would not survive one.
+ */
+function fileKey(req: Request): string | null {
+  const raw = req.params.key as string[] | string | undefined
+  const key = Array.isArray(raw) ? raw.join('/') : (raw ?? '')
+  return key || null
 }
 
 function isPublicKey(key: string): boolean {

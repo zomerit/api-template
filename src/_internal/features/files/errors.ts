@@ -31,3 +31,11 @@ export const quotaExceeded = (quotaGb: number) =>
 
 export const notUploaded = () =>
   new FileServiceError('The upload did not finish — please try again.', 409, 'not_uploaded')
+
+/**
+ * Raised on a provisioned server that has no storage behind it — the File service was never
+ * enabled for this environment, so `setup-files` never created its bucket. Nothing the user
+ * can retry their way out of, hence the plain statement rather than "try again".
+ */
+export const notProvisioned = () =>
+  new FileServiceError('File storage is not set up on this server yet.', 503, 'not_configured')

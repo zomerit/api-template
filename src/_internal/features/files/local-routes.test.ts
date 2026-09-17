@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const { localDir, filesConfig, state } = vi.hoisted(() => {
   const filesConfig = {
     mode: 'local' as 'local' | 's3',
+    provisionedEnv: false,
     appKey: 'my-app',
     maxSizeMb: 25,
     localDir: `${process.env.TMPDIR ?? '/tmp'}/app-files-routes-${process.pid}`,
@@ -40,6 +41,7 @@ function server() {
 
 beforeEach(() => {
   filesConfig.mode = 'local'
+  filesConfig.provisionedEnv = false
   filesConfig.maxSizeMb = 25
   state.rows = []
 })
@@ -123,6 +125,39 @@ describe('local file routes', () => {
   it('registers nothing when the environment has provisioned storage', async () => {
     filesConfig.mode = 's3'
     const key = 'my-app/public/id-7/logo.png'
+    await driver.put(key, Buffer.from('png'), 'image/png')
+
+    await request(server()).get(driver.publicUrl(key)).expect(404)
+  })
+
+  // A proxy in front of the app may decode the key's `%2F` back into real slashes — API
+  // Gateway's HTTP API does — which used to leave the single-segment route unmatched and
+  // answer 404 for every upload on a server that fell back to the local transport.
+  it('reads a key whose slashes arrived decoded by a proxy', async () => {
+    const key = 'my-app/private/id-8/photo.png'
+    const app = server()
+
+    const { url, headers } = await driver.presignPut(key, 'image/png', 3)
+    await request(app).put(url.replace(/%2F/g, '/')).set(headers).send(Buffer.from('png')).expect(200)
+
+    expect(await driver.exists(key)).toBe(true)
+  })
+
+  // The segments Express hands back are already decoded, so a second decode would turn
+  // `100%pure` into a malformed escape and reject a file the user legitimately uploaded.
+  it('keeps a literal percent in the filename intact', async () => {
+    const key = 'my-app/private/id-9/100%pure.png'
+    const app = server()
+
+    const { url, headers } = await driver.presignPut(key, 'image/png', 3)
+    await request(app).put(url).set(headers).send(Buffer.from('png')).expect(200)
+
+    expect(await driver.exists(key)).toBe(true)
+  })
+
+  it('refuses to stand in for real storage on a provisioned server', async () => {
+    filesConfig.provisionedEnv = true
+    const key = 'my-app/public/id-10/logo.png'
     await driver.put(key, Buffer.from('png'), 'image/png')
 
     await request(server()).get(driver.publicUrl(key)).expect(404)

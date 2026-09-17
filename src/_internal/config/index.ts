@@ -101,6 +101,13 @@ export type ConfigBase = {
   // features are fully working in Build without the service being enabled anywhere.
   files: {
     mode: 'local' | 's3'
+    /**
+     * Whether this environment takes its config from SSM — true on a provisioned Rehearsal or
+     * Live server, false on the Build sandbox and in a local checkout. The local transport is
+     * only ever legitimate where this is false, so `mode: 'local'` together with this being
+     * true means storage was never provisioned here (RFC 0073 §5.3).
+     */
+    provisionedEnv: boolean
     /** Key prefix, so several api apps in one project never collide (RFC 0073 §4). */
     appKey: string
     bucket: string
@@ -222,6 +229,7 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
       // run for this environment; anything else — Build sandbox, a local checkout, an env the
       // service was never enabled in — falls back to the local transport (RFC 0073 §5.3).
       mode: ssmParams[SSM_PARAM_FILES_MODE] === 's3' && ssmParams[SSM_PARAM_FILES_BUCKET] ? 's3' : 'local',
+      provisionedEnv: hasSsmParams,
       appKey: envVars.APP_KEY || envVars.PROJECT_NAME,
       bucket: ssmParams[SSM_PARAM_FILES_BUCKET] || '',
       publicBaseUrl: (ssmParams[SSM_PARAM_FILES_PUBLIC_BASE] || '').replace(/\/$/, ''),
