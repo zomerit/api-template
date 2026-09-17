@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.40",
+  "released": "2026-09-17",
+  "impact": "visible",
+  "title": "Clearer errors for missing file storage",
+  "summary": "When file storage has not been set up for a server environment, the app now returns a clear error instead of silently failing with broken upload links.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "File uploads on live servers now fail with a clear message if storage was never configured, instead of silently providing broken upload links."
+    },
+    {
+      "kind": "improvement",
+      "text": "File uploads now work correctly even when a proxy decodes slashes in file paths before they reach the app."
+    }
+  ],
+  "breaking": []
+}
