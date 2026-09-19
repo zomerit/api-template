@@ -32,7 +32,7 @@ export async function loadSsmParams(region: string, prefix: string): Promise<Rec
   if (keys.length === 0) {
     logger.warn('SSM returned 0 parameters for prefix: ' + prefix + ' — check AWS credentials and parameter path')
   } else {
-    logger.debug('Loaded SSM param keys:', keys)
+    logger.debug(`Loaded SSM param keys (${keys.length}): ${keys.join(', ')}`)
   }
   return results
 }
