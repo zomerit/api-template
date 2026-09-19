@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.46",
+  "released": "2026-09-19",
+  "impact": "internal",
+  "title": "Minor Internal Logging Improvement",
+  "summary": "This update makes internal diagnostic logs slightly more informative for the engineering team, with no visible changes to the app or its behaviour.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Internal logs now show more detail to help engineers diagnose configuration issues faster."
+    }
+  ],
+  "breaking": []
+}
