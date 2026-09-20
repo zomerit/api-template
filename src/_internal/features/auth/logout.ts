@@ -1,6 +1,9 @@
 import { logger } from '@/app'
 import { config } from '@/config'
-import { LogoutRequest, LogoutResponse } from '@/generated'
+import { API_LOGIN_CALLBACK_PATH } from '@/constants'
+import { HttpResponse, HttpStatus, LogoutRequest, LogoutResponse } from '@/generated'
+import { joinURL } from 'ufo'
+import { encodeAuthState, resolveLoginOrigin } from './lib'
 
 export default async (req: LogoutRequest): Promise<LogoutResponse> => {
   // Sessions are stateless (signed tokens) — there is no server-side session to
@@ -8,26 +11,51 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
   // session and dropping the token client-side.
   logger.info(`Logout requested for user ${req.user.email} (sid: ${req.user.sid})`)
 
-  // Generate OIDC end session URL
+  // OIDC may be unconfigured — a preview sandbox, a local checkout running the dev bypass.
+  // There is no provider session to end there, so answer a structured 503 the caller can
+  // shrug off rather than throwing a 500; it drops its own token either way.
   const oidc = config.oidc
-  if (!oidc?.client) {
-    logger.error('OIDC client not initialized')
-    throw new Error('OIDC client not configured')
+  if (!oidc) {
+    logger.warn('Logout requested but OIDC is not configured')
+    return new HttpResponse(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'OIDC is not configured on this API — there is no provider session to end.'
+    )
   }
 
+  // Come back to the app the user logged out *from*, not to the single homePageUrl: an app
+  // served from its own domain would otherwise be dropped on the platform host after signing
+  // back in. resolveLoginOrigin guards the header against open redirects.
+  const origin = resolveLoginOrigin(requestOrigin(req), config.homePageUrl, config.corsAllowedOrigins)
+
   try {
+    // Cognito's end-session endpoint takes the *sign-in* parameters: it clears its session
+    // cookie and hands the browser straight on to the hosted sign-in page — which is exactly
+    // what "log off" should do. (`logout_uri` is the alternative, but it is validated against
+    // the app client's sign-out URL list, which holds callback URLs, not app origins.)
+    // `post_logout_redirect_uri` is there for a standards-compliant provider, which would
+    // honour it instead and let the app's own boot restart the login.
     const url = oidc.client.endSessionUrl({
-      redirect_uri: oidc.loginCallbackUrl,
-      post_logout_redirect_uri: config.homePageUrl,
+      redirect_uri: joinURL(origin, API_LOGIN_CALLBACK_PATH),
       response_type: 'code',
-      state: crypto.randomUUID(),
+      scope: oidc.scopes,
+      // No PKCE mark: this login is started by the provider's redirect, not by a browser
+      // holding a code verifier, so /auth/callback redeems the code itself (the `sid` flow).
+      state: encodeAuthState(origin),
+      post_logout_redirect_uri: origin,
     })
 
-    logger.info(`OIDC logout URL generated, redirecting to: ${url}`)
+    logger.info(`OIDC logout URL generated, returning to ${origin}`)
     return { redirectUrl: url }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     logger.error(`Failed to generate OIDC end session URL: ${message}`)
     throw new Error(`Failed to generate logout URL: ${message}`)
   }
+}
+
+/** The browser's own origin — sent on every cross- *and* same-origin POST; `referer` as a fallback. */
+function requestOrigin(req: LogoutRequest): string | undefined {
+  const header = req.headers.origin ?? req.headers.referer
+  return Array.isArray(header) ? header[0] : header
 }
