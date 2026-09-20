@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.53",
+  "released": "2026-09-20",
+  "impact": "visible",
+  "title": "Smarter logout and redirect handling",
+  "summary": "Logout now returns users to the app they signed out from, and handles unconfigured environments more gracefully instead of crashing.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "After logging out, users are returned to the app they came from, not a default home page."
+    },
+    {
+      "kind": "fix",
+      "text": "Logging out in preview or local environments no longer causes a server error."
+    }
+  ],
+  "breaking": []
+}
