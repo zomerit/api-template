@@ -36,12 +36,16 @@ paths:
                   lastName:
                     type: string
                     nullable: true
-                  photo:
+                  mobile:
                     type: string
                     nullable: true
-                  email:
+                  photoUrl:
                     type: string
-                  title:
+                    nullable: true
+                    description: >-
+                      Where to load the profile photo from, or null when there is none. Short-lived
+                      for a private file — read the account again for a fresh one.
+                  email:
                     type: string
       tags:
         - Account
@@ -50,16 +54,11 @@ paths:
       operationId: account/update-account
       security:
         - bearerAuth: []
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            type: string
-            format: uuid
       responses:
         '200':
           description: ''
+        '400':
+          description: The photo cannot be used — not found, not the caller's, or not an image.
       tags:
         - Account
       requestBody:
@@ -95,18 +94,23 @@ components:
       bearerFormat: JWT
 
   schemas:
+    # Only the keys present are changed; null clears one.
     AccountUpdateArgs:
       type: object
       properties:
-        birthDate:
-          type: string
-          format: date
         firstName:
           type: string
+          nullable: true
         lastName:
           type: string
+          nullable: true
         mobile:
           type: string
-        photo:
+          nullable: true
+        photoFileId:
           type: string
-          format: uri
+          format: uuid
+          nullable: true
+          description: >-
+            A finished upload (POST /files/uploads) to make the profile photo — null removes the
+            photo. The previous photo is deleted.

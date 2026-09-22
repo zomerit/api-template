@@ -6,11 +6,11 @@
 import { HttpRequest, HttpResponse } from '../_internal/http-core'
 
 export type AccountUpdateArgs = {
-  birthDate?: string
-  firstName?: string
-  lastName?: string
-  mobile?: string
-  photo?: string
+  firstName?: string | null
+  lastName?: string | null
+  mobile?: string | null
+  /** A finished upload (POST /files/uploads) to make the profile photo — null removes the photo. The previous photo is deleted. */
+  photoFileId?: string | null
 }
 
 export type GetAccountRequest = HttpRequest & {
@@ -22,22 +22,21 @@ export type GetAccountDto = {
   id: string
   firstName?: string | null
   lastName?: string | null
-  photo?: string | null
+  mobile?: string | null
+  /** Where to load the profile photo from, or null when there is none. Short-lived for a private file — read the account again for a fresh one. */
+  photoUrl?: string | null
   email: string
-  title?: string
 }
 export type GetAccountResponse = GetAccountDto | HttpResponse
 
 export type UpdateAccountRequest = HttpRequest & {
-  params: {
-    id: string
-  }
+  params: never
   body: {
-    birthDate?: string
-    firstName?: string
-    lastName?: string
-    mobile?: string
-    photo?: string
+    firstName?: string | null
+    lastName?: string | null
+    mobile?: string | null
+    /** A finished upload (POST /files/uploads) to make the profile photo — null removes the photo. The previous photo is deleted. */
+    photoFileId?: string | null
   }
 }
 

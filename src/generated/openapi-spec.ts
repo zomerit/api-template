@@ -44,14 +44,17 @@ export const openapi = {
                       type: 'string',
                       nullable: true,
                     },
-                    photo: {
+                    mobile: {
                       type: 'string',
                       nullable: true,
                     },
-                    email: {
+                    photoUrl: {
                       type: 'string',
+                      nullable: true,
+                      description:
+                        'Where to load the profile photo from, or null when there is none. Short-lived for a private file — read the account again for a fresh one.',
                     },
-                    title: {
+                    email: {
                       type: 'string',
                     },
                   },
@@ -69,20 +72,12 @@ export const openapi = {
             bearerAuth: [],
           },
         ],
-        parameters: [
-          {
-            name: 'id',
-            required: true,
-            in: 'path',
-            schema: {
-              type: 'string',
-              format: 'uuid',
-            },
-          },
-        ],
         responses: {
           '200': {
             description: '',
+          },
+          '400': {
+            description: "The photo cannot be used — not found, not the caller's, or not an image.",
           },
         },
         tags: ['Account'],
@@ -618,22 +613,24 @@ export const openapi = {
       AccountUpdateArgs: {
         type: 'object',
         properties: {
-          birthDate: {
-            type: 'string',
-            format: 'date',
-          },
           firstName: {
             type: 'string',
+            nullable: true,
           },
           lastName: {
             type: 'string',
+            nullable: true,
           },
           mobile: {
             type: 'string',
+            nullable: true,
           },
-          photo: {
+          photoFileId: {
             type: 'string',
-            format: 'uri',
+            format: 'uuid',
+            nullable: true,
+            description:
+              'A finished upload (POST /files/uploads) to make the profile photo — null removes the photo. The previous photo is deleted.',
           },
         },
       },
