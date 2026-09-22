@@ -44,6 +44,26 @@ const SMELLS = [
   'super-linear-regex',
 ]
 
+/**
+ * Security hotspots that only ask "is this safe here?" — and in a test or a build config the
+ * answer is always yes: `Math.random()` makes a unique test email, `os.tmpdir()` holds a
+ * fixture, a test signs a JWT with a throwaway key. Off there, so the list is left with code
+ * that runs in production. The bug rules stay on everywhere: a broken assertion is still a bug.
+ */
+const HOTSPOTS_OUTSIDE_PRODUCTION = [
+  'hardcoded-secret-signatures',
+  'hashing',
+  'insecure-jwt-token',
+  'no-clear-text-protocols',
+  'no-hardcoded-passwords',
+  'no-hardcoded-secrets',
+  'no-os-command-from-path',
+  'pseudo-random',
+  'publicly-writable-directories',
+]
+
+const NOT_PRODUCTION = ['**/*.test.ts', '**/*.spec.ts', '**/tests/**', '**/test/**', '**/*.config.ts', 'scripts/**']
+
 export default [
   {
     files: ['**/*.ts'],
@@ -52,5 +72,9 @@ export default [
       ...bugsAndSecurity(),
       ...Object.fromEntries(SMELLS.map((name) => [`sonarjs/${name}`, 'warn'])),
     },
+  },
+  {
+    files: NOT_PRODUCTION,
+    rules: Object.fromEntries(HOTSPOTS_OUTSIDE_PRODUCTION.map((name) => [`sonarjs/${name}`, 'off'])),
   },
 ]
