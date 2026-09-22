@@ -52,7 +52,7 @@ async function upload(as: Client, bytes: Buffer, filename: string, contentType: 
   const created = await as('POST', '/files/uploads', { filename, contentType, sizeBytes: bytes.length })
   expect(created.status).toBe(200)
   const { fileId, uploadUrl, headers } = created.data
-  const put = await fetch(new URL(uploadUrl, BASE_URL), { method: 'PUT', headers, body: bytes })
+  const put = await fetch(new URL(uploadUrl, BASE_URL), { method: 'PUT', headers, body: new Uint8Array(bytes) })
   expect(put.status).toBeLessThan(300)
   const done = await as('POST', `/files/uploads/${fileId}/complete`, {})
   expect(done.status).toBe(200)
