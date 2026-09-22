@@ -1,8 +1,6 @@
 import { logger } from '@/app'
 import { config } from '@/config'
-import { API_LOGIN_CALLBACK_PATH } from '@/constants'
 import { HttpResponse, HttpStatus, LogoutRequest, LogoutResponse } from '@/generated'
-import { joinURL } from 'ufo'
 import { encodeAuthState, resolveLoginOrigin } from './lib'
 
 export default async (req: LogoutRequest): Promise<LogoutResponse> => {
@@ -25,7 +23,8 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
 
   // Come back to the app the user logged out *from*, not to the single homePageUrl: an app
   // served from its own domain would otherwise be dropped on the platform host after signing
-  // back in. resolveLoginOrigin guards the header against open redirects.
+  // back in. That return trip rides in `state` — /auth/callback resolves it — not in
+  // `redirect_uri`. resolveLoginOrigin guards the header against open redirects.
   const origin = resolveLoginOrigin(requestOrigin(req), config.homePageUrl, config.corsAllowedOrigins)
 
   try {
@@ -36,7 +35,11 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
     // `post_logout_redirect_uri` is there for a standards-compliant provider, which would
     // honour it instead and let the app's own boot restart the login.
     const url = oidc.client.endSessionUrl({
-      redirect_uri: joinURL(origin, API_LOGIN_CALLBACK_PATH),
+      // The one registered sign-in callback, exactly as /auth/authorize-url uses it. Deriving a
+      // per-origin callback here instead would hand one app client two different redirect_uris:
+      // the provider refuses the sign-in that follows, and the token grant — which always
+      // redeems with `loginCallbackUrl` — could not match it either (RFC 6749 §4.1.3).
+      redirect_uri: oidc.loginCallbackUrl,
       response_type: 'code',
       scope: oidc.scopes,
       // No PKCE mark: this login is started by the provider's redirect, not by a browser
