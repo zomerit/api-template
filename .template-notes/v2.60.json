@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.60",
+  "released": "2026-09-22",
+  "impact": "internal",
+  "title": "Improved code quality scanning",
+  "summary": "The template now automatically scans your app's code for bugs and security weaknesses using SonarSource rules, surfacing findings for your team to review without blocking development.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Automatic bug and security scanning added to every code check"
+    },
+    {
+      "kind": "improvement",
+      "text": "Security findings are reported for review but never block a commit or build"
+    }
+  ],
+  "breaking": []
+}
