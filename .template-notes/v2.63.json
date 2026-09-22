@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "version": "v2.63",
+  "released": "2026-09-22",
+  "impact": "visible",
+  "title": "Profile Photo Management Added",
+  "summary": "Users can now upload, view, and remove a profile photo from their account, and their phone number is also returned when reading account details.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Users can upload a profile photo to their account"
+    },
+    {
+      "kind": "feature",
+      "text": "Users can remove their profile photo by setting it to null"
+    },
+    {
+      "kind": "improvement",
+      "text": "Phone number is now included when reading account details"
+    },
+    {
+      "kind": "improvement",
+      "text": "Profile photo is automatically deleted when an account is deleted"
+    },
+    {
+      "kind": "fix",
+      "text": "Updating only a photo no longer fails silently"
+    }
+  ],
+  "breaking": []
+}
