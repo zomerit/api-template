@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.61",
+  "released": "2026-09-22",
+  "impact": "internal",
+  "title": "Quieter warnings in test files",
+  "summary": "Security warnings that are harmless in test and build files are now silenced, so developers see only warnings that matter for production code.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Irrelevant security warnings no longer appear in test and build files"
+    }
+  ],
+  "breaking": []
+}
