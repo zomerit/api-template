@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.67",
+  "released": "2026-09-24",
+  "impact": "internal",
+  "title": "Smoother Database Schema Maintenance",
+  "summary": "A new tool automatically keeps the database migration records in sync after hand-written changes, reducing the risk of schema drift and manual errors.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "New command keeps database migration records in sync automatically after manual changes"
+    },
+    {
+      "kind": "improvement",
+      "text": "Renaming database fields no longer risks losing data or leaving records inconsistent"
+    }
+  ],
+  "breaking": []
+}
