@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.65",
+  "released": "2026-09-24",
+  "impact": "internal",
+  "title": "Improved Database Connection Stability",
+  "summary": "The app now handles dropped database connections more gracefully, preventing unexpected crashes during database maintenance or failover events.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "App no longer crashes when the database drops an idle connection during maintenance"
+    }
+  ],
+  "breaking": []
+}
