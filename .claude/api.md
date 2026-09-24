@@ -39,7 +39,7 @@ return { status: HttpStatus.NOT_FOUND, message: 'Task not found' } // ❌
 
 ## Database — Schema and migrations
 
-Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, snapshots, pulled relations): `api/db/`. Config at `api/src/db/drizzle.config.ts`, invoked via `api/scripts/drizzle.sh` — never call `drizzle-kit` directly. All four scripts load `.env` automatically.
+Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, snapshots, pulled relations): `api/db/`. Config at `api/src/db/drizzle.config.ts`, invoked via `api/scripts/drizzle.sh` — never call `drizzle-kit` directly. The `drizzle.sh` scripts load `.env` automatically; `db:snapshot` needs no database.
 
 | Task                                   | Command               |
 | -------------------------------------- | --------------------- |
@@ -47,6 +47,19 @@ Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, sna
 | Apply pending migrations               | `npm run db:deploy`   |
 | Pull current DB state into schema      | `npm run db:pull`     |
 | Open Drizzle Studio                    | `npm run db:studio`   |
+| Resync the journal and snapshot        | `npm run db:snapshot` |
+
+Each migration is an `api/db/NNNN_<name>.sql` file, listed in `api/db/meta/_journal.json`, with a matching `api/db/meta/NNNN_snapshot.json` recording the whole schema after it. `db:generate` writes all three together. The newest snapshot is what the next `db:generate` diffs `schema.ts` against, and what the Database page shows — a migration that reaches the database without its journal entry and snapshot leaves both describing the old schema. Never edit anything under `api/db/meta/` by hand.
+
+**Renames — `db:generate` cannot ask its question.** Renaming a table, column or enum (or an enum value) makes drizzle-kit ask "rename or drop-and-create?" interactively. Without a terminal it prints `Interactive prompts require a TTY` and writes nothing — and still exits 0, so read its output, not its exit code. Write that migration by hand:
+
+1. Change `schema.ts`.
+2. Create `api/db/NNNN_<what_it_does>.sql`, numbered one after the newest entry in `api/db/meta/_journal.json` (with a shell: `npm run db:generate -- --custom --name <what_it_does>` creates the empty, journaled file for you).
+3. Write the rename as SQL — `ALTER TABLE … RENAME COLUMN …`, `ALTER TYPE "Old" RENAME TO "New"`, `ALTER TYPE "X" ADD VALUE 'v'` — separating statements with `--> statement-breakpoint`. A rename keeps the rows that drop-and-create would lose.
+4. `npm run db:snapshot` — adopts the file into the journal and rewrites the newest snapshot from `schema.ts`. After an agent turn the commit gate runs it for you.
+5. `npm run db:snapshot -- --check` passes, and `npm run db:generate` reports "No schema changes".
+
+`db:snapshot` only rewrites a snapshot that a migration accounts for. When `schema.ts` changed with no migration at all it fails and says so — write the migration; never paper over the gap.
 
 **Enums:** Postgres enum types are **PascalCase** (`OrgSize`, `TaskStatus`). New enums follow the same casing — `casing: 'snake_case'` applies to column names only, not enums.
 
