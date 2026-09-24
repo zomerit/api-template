@@ -20,6 +20,14 @@ function getClient(): Db {
     // just multiplies idle connections per concurrent container and can exhaust
     // Postgres max_connections at scale (use RDS Proxy beyond that).
     const pool = new Pool({ connectionString: config.databaseUrl, max: config.runningOnLambda ? 1 : 10 })
+    // node-postgres emits 'error' on the pool when an idle client's connection is
+    // terminated server-side (pg_terminate_backend, RDS failover/maintenance, the
+    // backup restore's database swap). With no listener, Node treats this as an
+    // unhandled 'error' event and crashes the process. Logging it lets the pool
+    // simply discard the dead client and reconnect on the next query.
+    pool.on('error', (err) => {
+      logger.warn(`Postgres pool idle client error: ${err.message}`)
+    })
     client = drizzle(pool, { schema })
   }
   return client
