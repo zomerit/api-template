@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && tsup --config src/_internal/tsup.config.ts --dts",
     "test": "vitest run",
     "db:generate": "bash scripts/drizzle.sh generate",
+    "db:snapshot": "tsx scripts/db-snapshot.ts",
     "db:deploy": "bash scripts/drizzle.sh push --force",
     "db:pull": "bash scripts/drizzle.sh pull",
     "db:studio": "bash scripts/drizzle.sh studio",
