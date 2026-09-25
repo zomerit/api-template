@@ -1,10 +1,6 @@
 import { execSync } from 'child_process'
-import { existsSync, readFileSync } from 'fs'
+import { existsSync } from 'fs'
 import { defineConfig, type Options } from 'tsup'
-
-const packageJson = JSON.parse(readFileSync('./package.json', 'utf8')) as {
-  version: string
-}
 
 /** The commit being built — `unknown` outside a git checkout (a CI artifact, a Docker context). */
 function commitHash(): string {
@@ -46,8 +42,8 @@ export default defineConfig({
   outDir: 'dist',
   esbuildPlugins: optionalJobsModule(),
   define: {
-    // esbuild `define` values must be valid JS literals
-    __VERSION__: JSON.stringify(packageJson.version),
+    // esbuild `define` values must be valid JS literals. The build's version is its commit —
+    // package.json's `version` is never bumped, so it would say nothing about what is running.
     __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
     __COMMIT_HASH__: JSON.stringify(commitHash()),
   },
