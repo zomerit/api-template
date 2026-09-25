@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.78",
+  "released": "2026-09-25",
+  "impact": "internal",
+  "title": "Internal build info housekeeping",
+  "summary": "The way the app tracks and reports its own build version has been cleaned up internally, with no change to any user-facing behaviour.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Build version now reliably identifies the exact code running, not a package number."
+    }
+  ],
+  "breaking": []
+}
