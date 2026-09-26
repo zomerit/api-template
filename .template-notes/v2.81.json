@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "version": "v2.81",
+  "released": "2026-09-26",
+  "impact": "breaking",
+  "title": "Test Sign-In Page for Developers",
+  "summary": "The Build Server preview now shows a dedicated test-user sign-in page, letting developers pick or create test accounts instead of signing in automatically.",
+  "highlights": [
+    {
+      "kind": "breaking",
+      "text": "The Build Server preview now shows a test-user sign-in page instead of signing in silently."
+    },
+    {
+      "kind": "breaking",
+      "text": "The Build Server preview now shows a test-user sign-in page instead of signing in silently."
+    },
+    {
+      "kind": "feature",
+      "text": "Developers can select existing test accounts from a list when previewing the app."
+    },
+    {
+      "kind": "feature",
+      "text": "New test users can be created with a first and last name from the sign-in page."
+    }
+  ],
+  "breaking": [
+    "The Build Server preview now shows a test-user sign-in page instead of signing in silently.",
+    "The Build Server preview no longer signs in automatically. Developers will now see a test-user sign-in page and must select or create a test account to proceed."
+  ],
+  "migrations": [
+    {
+      "id": "dev-sign-in",
+      "note": "The Build Server preview now shows a test-user sign-in page instead of signing in silently.",
+      "guide": "Dev sign-in replaces the silent dev auth bypass. Under `VITE_DEV_BYPASS_AUTH=true` (the Build\nServer preview and local dev), an app with no session now shows a page where the user picks or\ncreates a test user, and `POST /api/auth/test` mints the session for them. The api gained\n`GET /api/auth/test/accounts` (dev only) for that page's list.\n\nThe session token is no longer read or written in `localStorage` by the app's own code. Four helpers\nfrom `@internal/lib/session-token` own it: `getToken()`, `setToken(token)`, `clearToken()` and\n`endSession()` (logout). Under dev sign-in they keep one session per browser tab and per preview\nframe, which is what lets two tabs be two different users.\n\nThe flag keeps its name. **Do not touch `.env.development.local`** or any `VITE_DEV_*` variable.\nLeave `src/_internal/` alone — it is the platform's own code and has already been updated.\n\n## 1. Regenerate the api client\n\nFrom `web/`, run `npm run api:generate`. The generated SDK must export `apiTestAccounts`\n(`GET /auth/test/accounts`). Step 2 imports it.\n\n## 2. `src/app/app-init.ts`\n\nDelete the `devBypassSignIn()` function and replace its call. Keep anything the project added\naround it.\n\nBefore:\n\n```ts\nimport { apiGetAuthorizeUrl, apiGetVersion, apiSession, apiTest } from '@/api'\nimport { STORAGE_KEY__TOKEN } from '@internal/constants'\nimport { apiFailureDetail, isUnauthorizedError } from '@internal/lib/api-error'\nimport { completeLogin, startLogin } from '@internal/lib'\n\nexport async function appInit(): Promise<boolean | void> {\n  if (import.meta.env.VITE_DEV_BYPASS_AUTH === 'true' && (await devBypassSignIn())) return\n\n  if (import.meta.env.VITE_MOCK === 'true') {\n    localStorage.setItem(STORAGE_KEY__TOKEN, 'mock-token')\n    return\n  }\n  …\n  if (!localStorage.getItem(STORAGE_KEY__TOKEN)) {\n```\n\nAfter:\n\n```ts\nimport { apiGetAuthorizeUrl, apiGetVersion, apiSession, apiTest, apiTestAccounts } from '@/api'\nimport { isUnauthorizedError } from '@internal/lib/api-error'\nimport { completeLogin, getToken, setToken, startLogin } from '@internal/lib'\n\nexport async function appInit(): Promise<boolean | void> {\n  // Dev sign-in: a test-user page stands in for Cognito. The import is dynamic so production\n  // bundles never carry the page.\n  if (import.meta.env.VITE_DEV_BYPASS_AUTH === 'true') {\n    const { devSignIn } = await import('@internal/components/dev-sign-in')\n    const result = await devSignIn(\n      { listAccounts: () => apiTestAccounts(), signIn: (body) => apiTest({ body }) },\n      { defaultEmail: import.meta.env.VITE_DEV_EMAIL }\n    )\n    if (result === 'signed-in') return\n    // No api answered. With mock mode also on that's expected — fall through to it.\n    if (import.meta.env.VITE_MOCK !== 'true') {\n      throw new Error(\"Dev sign-in couldn't reach the api. Start it with `npm -w api run dev`, then try again.\")\n    }\n  }\n\n  if (import.meta.env.VITE_MOCK === 'true') {\n    setToken('mock-token')\n    return\n  }\n  …\n  if (!getToken()) {\n```\n\nIn `finishLogin()`, `localStorage.setItem(STORAGE_KEY__TOKEN, token)` becomes `setToken(token)`.\nDrop `STORAGE_KEY__TOKEN` and `apiFailureDetail` from the imports when nothing else in the file\nuses them.\n\n## 3. `src/app/http.ts`\n\n```ts\n// Before\nimport { STORAGE_KEY__TOKEN } from '@internal/constants'\n  auth: () => localStorage.getItem(STORAGE_KEY__TOKEN) ?? undefined,\n\n// After\nimport { getToken } from '@internal/lib/session-token'\n  auth: () => getToken(),\n```\n\n## 4. `src/features/account/lib/logout.ts`\n\nLogout must land on the sign-in page. Under dev sign-in there is no identity provider to sign out\nof, so `devSignOut()` ends the session and returns to the app's start, which shows the test-user\npage. Call it first. The rest of the function stays as it is for Rehearsal and Live, with\n`endSession()` in place of the `localStorage` removal:\n\n```ts\n// Before\nimport { STORAGE_KEY__TOKEN } from '@internal/constants'\n\nexport async function logout() {\n  let redirectUrl: string | undefined\n  …\n  localStorage.removeItem(STORAGE_KEY__TOKEN)\n  window.location.href = redirectUrl ?? '/'\n}\n\n// After\nimport { devSignOut, endSession } from '@internal/lib/session-token'\n\nexport async function logout() {\n  if (devSignOut()) return\n\n  let redirectUrl: string | undefined\n  …\n  endSession()\n  window.location.href = redirectUrl ?? '/'\n}\n```\n\nIf the project signs users out anywhere else (an \"account deleted\" flow, a session-kill button),\nstart that code with the same `if (devSignOut()) return`.\n\n## 5. Any other token access in the app's own code\n\nSearch everything outside `src/_internal/` for `STORAGE_KEY__TOKEN` and for the literal `'token'`\npassed to `localStorage` or `sessionStorage` (`getItem('token')`, `setItem('token', …)`,\n`removeItem('token')`). Hand-rolled `fetch` calls, websocket or SSE clients, and download links\nthat add the bearer themselves are the usual places. Convert each one:\n\n- a read becomes `getToken()`;\n- a write becomes `setToken(token)`;\n- a removal after a rejected session becomes `clearToken()`, and a removal on logout becomes\n  `endSession()`.\n\nUnconverted code keeps working for a user signed in before the update. Under dev sign-in it finds no\ntoken and gets 401s, and the build won't catch that.\n\n## 6. e2e journeys\n\nNothing to change. Under Playwright the app signs in as `VITE_DEV_EMAIL` by itself. A journey\nthat needs a second user opens `/?dev-as=<name>@example.test`."
+    }
+  ]
+}
