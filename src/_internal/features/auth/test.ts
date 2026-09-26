@@ -9,7 +9,8 @@ export default async (req: TestRequest): Promise<TestResponse> => {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Unauthorized')
   }
 
-  const account = await getOrCreateAccount(req.body.email)
+  // The names only name a new account (the dev sign-in page's "New test user"); an existing one keeps its own.
+  const account = await getOrCreateAccount(req.body.email, req.body.firstName, req.body.lastName)
 
   // Create a session for the user
   const session = createSession({
