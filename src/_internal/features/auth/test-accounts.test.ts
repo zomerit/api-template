@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpResponse } from '@/generated'
+import testAccounts, { DEV_ACCOUNTS_LIMIT } from './test-accounts'
 
 const state = vi.hoisted(() => ({
   env: 'dev',
@@ -25,8 +26,6 @@ vi.mock('@/config', () => ({
   },
 }))
 vi.mock('@/db', () => ({ accounts: { email: 'email', created: 'created' } }))
-
-const { default: testAccounts, DEV_ACCOUNTS_LIMIT } = await import('./test-accounts')
 
 describe('GET /auth/test/accounts', () => {
   beforeEach(() => {
