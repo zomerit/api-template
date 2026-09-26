@@ -384,11 +384,64 @@ export const openapi = {
                     type: 'string',
                     format: 'email',
                   },
+                  firstName: {
+                    type: 'string',
+                    maxLength: 100,
+                  },
+                  lastName: {
+                    type: 'string',
+                    maxLength: 100,
+                  },
                 },
               },
             },
           },
         },
+      },
+    },
+    '/api/auth/test/accounts': {
+      get: {
+        operationId: 'auth/test-accounts',
+        security: [],
+        responses: {
+          '200': {
+            description: 'Accounts in a dev database, listed by the dev sign-in page (RFC 0101)',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['accounts'],
+                  properties: {
+                    accounts: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'email'],
+                        properties: {
+                          id: {
+                            type: 'string',
+                          },
+                          email: {
+                            type: 'string',
+                          },
+                          firstName: {
+                            type: 'string',
+                            nullable: true,
+                          },
+                          lastName: {
+                            type: 'string',
+                            nullable: true,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
       },
     },
     '/api/files/uploads': {

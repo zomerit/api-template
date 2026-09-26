@@ -26,10 +26,12 @@ vi.mock('@/config', () => ({
 }))
 vi.mock('@/db', () => ({ accounts: { email: 'email', created: 'created' } }))
 
-const { default: testAccounts, DEV_ACCOUNTS_LIMIT } = await import('./test-accounts')
-
 describe('GET /auth/test/accounts', () => {
-  beforeEach(() => {
+  let testAccounts: typeof import('./test-accounts').default
+  let DEV_ACCOUNTS_LIMIT: typeof import('./test-accounts').DEV_ACCOUNTS_LIMIT
+
+  beforeEach(async () => {
+    ;({ default: testAccounts, DEV_ACCOUNTS_LIMIT } = await import('./test-accounts'))
     state.env = 'dev'
     state.calls = []
     state.rows = []

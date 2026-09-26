@@ -145,11 +145,28 @@ export type TestRequest = HttpRequest & {
   params: never
   body: {
     email: string
+    firstName?: string
+    lastName?: string
   }
 }
 
 export type TestDto = unknown
 export type TestResponse = TestDto | HttpResponse
+
+export type TestAccountsRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type TestAccountsDto = {
+  accounts: {
+    id: string
+    email: string
+    firstName?: string | null
+    lastName?: string | null
+  }[]
+}
+export type TestAccountsResponse = TestAccountsDto | HttpResponse
 
 export type CreateFileUploadRequest = HttpRequest & {
   params: never
