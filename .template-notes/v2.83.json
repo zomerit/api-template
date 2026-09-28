@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.83",
+  "released": "2026-09-28",
+  "impact": "visible",
+  "title": "Stay signed in longer",
+  "summary": "Users can now stay signed in for up to 30 days without being prompted to log in again, even after their session expires.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Users stay signed in for up to 30 days without re-entering their password"
+    },
+    {
+      "kind": "feature",
+      "text": "Signing out now fully revokes the long-lived session at the identity provider"
+    },
+    {
+      "kind": "improvement",
+      "text": "Teams can adjust or disable the 30-day stay-signed-in window via configuration"
+    }
+  ],
+  "breaking": []
+}
