@@ -4,7 +4,14 @@ import { createSession, createSessionExchangeToken, verifySessionExchangeToken }
 vi.mock('@/app', () => ({ logger: { debug: vi.fn() } }))
 vi.mock('@/config', () => ({ config: { authTokenSecret: 'test-secret', auth: { sessionTtlSeconds: 60 } } }))
 
-const session = createSession({ acc: 'a1', sub: 'u1', email: 'user@example.com', firstName: '', lastName: '', roles: [] })
+const session = createSession({
+  acc: 'a1',
+  sub: 'u1',
+  email: 'user@example.com',
+  firstName: '',
+  lastName: '',
+  roles: [],
+})
 
 describe('session exchange tokens', () => {
   it('round-trips the session alone', () => {
