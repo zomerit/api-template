@@ -11,6 +11,7 @@ import get_health from '../_internal/features/general/get-health'
 import get_favicon from '../_internal/features/general/get-favicon'
 import get_default from '../_internal/features/general/get-default'
 import session from '../_internal/features/auth/session'
+import refresh from '../_internal/features/auth/refresh'
 import get_authorize_url from '../_internal/features/auth/get-authorize-url'
 import logout from '../_internal/features/auth/logout'
 import callback from '../_internal/features/auth/callback'
@@ -29,6 +30,7 @@ export const handlers = {
   'general/get-favicon': get_favicon,
   'general/get-default': get_default,
   'auth/session': session,
+  'auth/refresh': refresh,
   'auth/get-authorize-url': get_authorize_url,
   'auth/logout': logout,
   'auth/callback': callback,

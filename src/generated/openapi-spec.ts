@@ -234,7 +234,7 @@ export const openapi = {
               schema: {
                 type: 'object',
                 description:
-                  'Either `code` + `codeVerifier` (a PKCE login: the browser redeems the authorization code with the verifier it kept), or `sid` (the legacy exchange token the callback minted).',
+                  'Either `code` + `codeVerifier` (a PKCE login: the browser redeems the authorization code with the verifier it kept), or `sid` (the legacy exchange token the callback minted). The response also sets the `session_refresh` cookie that `/auth/refresh` uses (RFC 0103).',
                 properties: {
                   sid: {
                     type: 'string',
@@ -250,6 +250,33 @@ export const openapi = {
             },
           },
         },
+      },
+    },
+    '/api/auth/refresh': {
+      post: {
+        operationId: 'auth/refresh',
+        security: [],
+        description:
+          "Trades the `session_refresh` cookie (HttpOnly, set at sign-in) for a new session token, so a lapsed session doesn't send the user back to sign in (RFC 0103). 401 when there is no cookie or the identity provider refuses it — sign in again.",
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['token'],
+                  properties: {
+                    token: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
       },
     },
     '/api/auth/authorize-url': {

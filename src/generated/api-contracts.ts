@@ -105,6 +105,16 @@ export type SessionDto = {
 }
 export type SessionResponse = SessionDto | HttpResponse
 
+export type RefreshRequest = HttpRequest & {
+  params: never
+  body: unknown
+}
+
+export type RefreshDto = {
+  token: string
+}
+export type RefreshResponse = RefreshDto | HttpResponse
+
 export type GetAuthorizeUrlRequest = HttpRequest & {
   params: {
     back?: string
