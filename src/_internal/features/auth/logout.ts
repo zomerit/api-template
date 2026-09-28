@@ -1,12 +1,12 @@
 import { logger } from '@/app'
 import { config } from '@/config'
 import { HttpResponse, HttpStatus, LogoutRequest, LogoutResponse } from '@/generated'
-import { encodeAuthState, resolveLoginOrigin } from './lib'
+import { clearRefreshCookie, encodeAuthState, openRefreshToken, readRefreshCookie, resolveLoginOrigin } from './lib'
 
 export default async (req: LogoutRequest): Promise<LogoutResponse> => {
   // Sessions are stateless (signed tokens) — there is no server-side session to
   // invalidate; the bearer token simply expires. Logout means ending the OIDC
-  // session and dropping the token client-side.
+  // session, dropping the refresh cookie (revoking its token), and dropping the token client-side.
   logger.info(`Logout requested for user ${req.user.email} (sid: ${req.user.sid})`)
 
   // OIDC may be unconfigured — a preview sandbox, a local checkout running the dev bypass.
@@ -15,11 +15,13 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
   const oidc = config.oidc
   if (!oidc) {
     logger.warn('Logout requested but OIDC is not configured')
-    return new HttpResponse(
-      HttpStatus.SERVICE_UNAVAILABLE,
-      'OIDC is not configured on this API — there is no provider session to end.'
-    )
+    return new HttpResponse(HttpStatus.SERVICE_UNAVAILABLE, {
+      body: 'OIDC is not configured on this API — there is no provider session to end.',
+      headers: clearRefreshCookie(req.headers),
+    })
   }
+
+  await revokeRefreshToken(req)
 
   // Come back to the app the user logged out *from*, not to the single homePageUrl: an app
   // served from its own domain would otherwise be dropped on the platform host after signing
@@ -49,11 +51,26 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
     })
 
     logger.info(`OIDC logout URL generated, returning to ${origin}`)
-    return { redirectUrl: url }
+    return new HttpResponse(HttpStatus.OK, { body: { redirectUrl: url }, headers: clearRefreshCookie(req.headers) })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     logger.error(`Failed to generate OIDC end session URL: ${message}`)
     throw new Error(`Failed to generate logout URL: ${message}`)
+  }
+}
+
+/**
+ * Revokes the refresh cookie's token at the provider (RFC 0103 §5.5), so a copy of the cookie
+ * can't outlive the sign-out. Best-effort: a failed revoke must not block signing out.
+ */
+async function revokeRefreshToken(req: LogoutRequest): Promise<void> {
+  const sealed = readRefreshCookie(req.headers)
+  const refreshToken = sealed && openRefreshToken(sealed)
+  if (!refreshToken || !config.oidc) return
+  try {
+    await config.oidc.client.revoke(refreshToken, 'refresh_token')
+  } catch (error) {
+    logger.warn(`Logout: could not revoke the refresh token: ${(error as Error)?.message}`)
   }
 }
 

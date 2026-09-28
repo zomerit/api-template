@@ -6,6 +6,15 @@ export const WEB_LOGIN_CALLBACK_PATH = 'login-callback'
 export const API_LOGIN_CALLBACK_PATH = 'api/auth/callback'
 /** How long a sign-in lasts before the bearer token expires and the user signs in again. */
 export const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60
+/**
+ * How long a sign-in can be refreshed without the user signing in again (RFC 0103) — the refresh
+ * cookie's lifetime. Matches the user pools' `refreshTokenValidity` (30 days); Cognito is the real limit.
+ */
+export const DEFAULT_REFRESH_TTL_SECONDS = 30 * 24 * 60 * 60
+/** The `HttpOnly` cookie carrying the sealed identity-provider refresh token (RFC 0103 §5.1). */
+export const REFRESH_COOKIE_NAME = 'session_refresh'
+/** Sent only to the auth routes — codegen serves every spec path under `/api`. */
+export const REFRESH_COOKIE_PATH = '/api/auth'
 
 // General SSM parameters
 export const SSM_PARAM_DOMAIN_NAME = 'domain-name'
@@ -13,6 +22,7 @@ export const SSM_PARAM_CORS_ALLOWED_ORIGINS = 'cors-allowed-origins'
 export const SSM_PARAM_DATABASE_URL = 'database-url'
 export const SSM_PARAM_TOKEN_SECRET = 'token-secret'
 export const SSM_PARAM_SESSION_TTL_SECONDS = 'session-ttl-seconds'
+export const SSM_PARAM_REFRESH_TTL_SECONDS = 'refresh-ttl-seconds'
 // RFC 0062 §5 — comma-separated extra CSP sources a pack/integration needs (0052 seam).
 export const SSM_PARAM_CSP_ALLOWLIST = 'csp-allowlist'
 

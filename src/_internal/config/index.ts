@@ -1,5 +1,6 @@
 import { loadSsmParams } from '@internal/utils/load-ssm-params' // Import directly to avoid circular dependency
 import {
+  DEFAULT_REFRESH_TTL_SECONDS,
   DEFAULT_SESSION_TTL_SECONDS,
   FILES_DEFAULT_ALLOWED_CONTENT_TYPES,
   SSM_PARAM__OIDC_ISSUER,
@@ -17,6 +18,7 @@ import {
   SSM_PARAM_FILES_MODE,
   SSM_PARAM_FILES_PUBLIC_BASE,
   SSM_PARAM_FILES_QUOTA_GB,
+  SSM_PARAM_REFRESH_TTL_SECONDS,
   SSM_PARAM_SESSION_TTL_SECONDS,
   SSM_PARAM_TOKEN_SECRET,
 } from '@/constants'
@@ -59,6 +61,13 @@ export type ConfigBase = {
      * or SSM `session-ttl-seconds`; 12 hours by default.
      */
     sessionTtlSeconds: number
+    /**
+     * How long a sign-in stays refreshable (RFC 0103): the lifetime of the refresh cookie that lets
+     * `/auth/refresh` mint a new session without the user signing in again. Env
+     * `REFRESH_TTL_SECONDS` or SSM `refresh-ttl-seconds`; 30 days by default. `0` turns it off —
+     * no cookie, and a lapsed session signs in again as before.
+     */
+    refreshTtlSeconds: number
   }
   serverTimeZone: number
   databaseUrl: string
@@ -135,6 +144,7 @@ type EnvVars = {
   DATABASE_URL?: string
   TOKEN_SECRET?: string
   SESSION_TTL_SECONDS?: number
+  REFRESH_TTL_SECONDS?: number
 } & NodeJS.ProcessEnv
 
 export type BaseConfigContext = {
@@ -155,6 +165,7 @@ const envVarsSchema = Joi.object()
     DATABASE_URL: Joi.string(),
     TOKEN_SECRET: Joi.string(),
     SESSION_TTL_SECONDS: Joi.number().integer().min(60),
+    REFRESH_TTL_SECONDS: Joi.number().integer().min(0),
     HAS_SSM_PARAMS: Joi.boolean().required(),
   })
   .unknown()
@@ -193,6 +204,11 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
         Number(envVars.SESSION_TTL_SECONDS) ||
         Number(ssmParams[SSM_PARAM_SESSION_TTL_SECONDS]) ||
         DEFAULT_SESSION_TTL_SECONDS,
+      refreshTtlSeconds: firstDefined(
+        envVars.REFRESH_TTL_SECONDS,
+        ssmParams[SSM_PARAM_REFRESH_TTL_SECONDS],
+        DEFAULT_REFRESH_TTL_SECONDS
+      ),
     },
     serverTimeZone: 0, // GMT+0
     databaseUrl: envVars.DATABASE_URL || '',
@@ -265,4 +281,14 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     ssmParams,
     prefix,
   }
+}
+
+/** The first value that parses as a non-negative integer — unlike `||`, a configured `0` counts. */
+function firstDefined(...values: (string | number | undefined)[]): number {
+  for (const value of values) {
+    if (value === undefined || value === '') continue
+    const n = Number(value)
+    if (Number.isInteger(n) && n >= 0) return n
+  }
+  return 0
 }

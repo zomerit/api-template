@@ -8,17 +8,20 @@ import { decodeToken } from './decode-token'
 /**
  * Redeems an OIDC authorization code for a signed-in session: the token grant, the id token's
  * checks, and the app's account row. `codeVerifier` is the PKCE verifier when the login began
- * with a `code_challenge` — the provider refuses the grant without it.
+ * with a `code_challenge` — the provider refuses the grant without it. The provider's refresh
+ * token comes back too, for the refresh cookie (RFC 0103); the access token isn't used.
  *
  * Not re-exported from `./index`: it imports the app's `@/features` barrel, which itself
  * re-exports this lib.
  */
-export async function signInWithAuthorizationCode(code: string, codeVerifier?: string): Promise<UserSession> {
+export async function signInWithAuthorizationCode(
+  code: string,
+  codeVerifier?: string
+): Promise<{ session: UserSession; refreshToken?: string }> {
   const oidc = config.oidc
   if (!oidc) throw new Error('OIDC is not configured on this API — login is unavailable.')
 
-  //TODO: use access_token, refresh_token
-  const { id_token } = await oidc.client.grant({
+  const { id_token, refresh_token } = await oidc.client.grant({
     grant_type: 'authorization_code',
     client_id: oidc.clientId,
     redirect_uri: oidc.loginCallbackUrl,
@@ -27,11 +30,20 @@ export async function signInWithAuthorizationCode(code: string, codeVerifier?: s
   })
   if (!id_token) throw new Error('The identity provider returned no id token.')
 
-  const { email, first_name, last_name, sub } = await decodeToken(oidc.issuer, oidc.authTimeTolerance, id_token)
+  const session = await sessionFromIdToken(id_token)
+  logger.info(`SIGNIN: User '${session.email}' signed in.`)
+  return { session, refreshToken: refresh_token }
+}
+
+/** Verifies a provider id token and resolves its account into a new session — shared by sign-in and refresh. */
+export async function sessionFromIdToken(idToken: string): Promise<UserSession> {
+  const oidc = config.oidc
+  if (!oidc) throw new Error('OIDC is not configured on this API — login is unavailable.')
+
+  const { email, first_name, last_name, sub } = await decodeToken(oidc.issuer, oidc.authTimeTolerance, idToken)
 
   const account = await getOrCreateAccount(email, first_name, last_name)
 
-  logger.info(`SIGNIN: User '${email}' signed in.`)
   return createSession({
     acc: account.id,
     sub,

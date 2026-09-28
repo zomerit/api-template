@@ -3,7 +3,7 @@ import { config } from '@/config'
 import { WEB_LOGIN_CALLBACK_PATH } from '@/constants'
 import { CallbackRequest, CallbackResponse, HttpResponse, HttpStatus } from '@/generated'
 import { joinURL } from 'ufo'
-import { createSessionExchangeToken, decodeAuthState, resolveLoginOrigin } from './lib'
+import { createSessionExchangeToken, decodeAuthState, resolveLoginOrigin, sealRefreshToken } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 export default async (req: CallbackRequest): Promise<CallbackResponse> => {
@@ -25,8 +25,12 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   // Legacy flow, for web apps that predate PKCE: redeem the code here and hand the browser a
   // short-lived exchange token. Never log the `code` — it is a credential until redeemed.
   try {
-    const session = await signInWithAuthorizationCode(req.params.code)
-    const redirectUrl = `${loginCallbackUrl}?${new URLSearchParams({ sid: createSessionExchangeToken(session) })}`
+    const { session, refreshToken } = await signInWithAuthorizationCode(req.params.code)
+    // This host may not be the app's origin, so the refresh cookie can't be set here — the sealed
+    // refresh token rides in the exchange token and /auth/session sets it (RFC 0103 §5.2).
+    const sealedRefresh = refreshToken && config.auth.refreshTtlSeconds > 0 ? sealRefreshToken(refreshToken) : undefined
+    const sid = createSessionExchangeToken(session, sealedRefresh)
+    const redirectUrl = `${loginCallbackUrl}?${new URLSearchParams({ sid })}`
     // The redirect carries the exchange token (`sid`), which buys a bearer token — log the origin only.
     logger.info(`auth/callback: redirecting to ${origin}`)
     return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl })
