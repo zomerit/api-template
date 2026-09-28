@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.84",
+  "released": "2026-09-28",
+  "impact": "visible",
+  "title": "Automatic session refresh on expiry",
+  "summary": "Users whose sessions have lapsed are now silently given a fresh session token instead of being sent back to the sign-in page.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Expired sessions now refresh automatically without forcing users to sign in again."
+    }
+  ],
+  "breaking": []
+}
