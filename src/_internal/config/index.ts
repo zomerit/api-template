@@ -19,6 +19,7 @@ import {
   SSM_PARAM_FILES_PUBLIC_BASE,
   SSM_PARAM_FILES_QUOTA_GB,
   SSM_PARAM_REFRESH_TTL_SECONDS,
+  SSM_PARAM_ADMIN_ACCOUNT_IDS,
   SSM_PARAM_SESSION_TTL_SECONDS,
   SSM_PARAM_TOKEN_SECRET,
 } from '@/constants'
@@ -68,6 +69,13 @@ export type ConfigBase = {
      * no cookie, and a lapsed session signs in again as before.
      */
     refreshTtlSeconds: number
+    /**
+     * Account ids that hold the `staff` role — the backoffice. Routes marked `x-roles: [staff]`
+     * answer 403 to everyone else. Checked on every request, so removing an id takes effect at
+     * once rather than when the session expires. Env `ADMIN_ACCOUNT_IDS` or SSM
+     * `admin-account-ids`, comma-separated; empty by default.
+     */
+    staffAccountIds: string[]
   }
   serverTimeZone: number
   databaseUrl: string
@@ -166,6 +174,7 @@ const envVarsSchema = Joi.object()
     TOKEN_SECRET: Joi.string(),
     SESSION_TTL_SECONDS: Joi.number().integer().min(60),
     REFRESH_TTL_SECONDS: Joi.number().integer().min(0),
+    ADMIN_ACCOUNT_IDS: Joi.string().allow(''),
     HAS_SSM_PARAMS: Joi.boolean().required(),
   })
   .unknown()
@@ -209,6 +218,10 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
         ssmParams[SSM_PARAM_REFRESH_TTL_SECONDS],
         DEFAULT_REFRESH_TTL_SECONDS
       ),
+      staffAccountIds: String(envVars.ADMIN_ACCOUNT_IDS || ssmParams[SSM_PARAM_ADMIN_ACCOUNT_IDS] || '')
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter(Boolean),
     },
     serverTimeZone: 0, // GMT+0
     databaseUrl: envVars.DATABASE_URL || '',

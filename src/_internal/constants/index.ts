@@ -23,6 +23,8 @@ export const SSM_PARAM_DATABASE_URL = 'database-url'
 export const SSM_PARAM_TOKEN_SECRET = 'token-secret'
 export const SSM_PARAM_SESSION_TTL_SECONDS = 'session-ttl-seconds'
 export const SSM_PARAM_REFRESH_TTL_SECONDS = 'refresh-ttl-seconds'
+// Comma-separated account ids that hold the `staff` role (routes marked `x-roles: [staff]`).
+export const SSM_PARAM_ADMIN_ACCOUNT_IDS = 'admin-account-ids'
 // RFC 0062 §5 — comma-separated extra CSP sources a pack/integration needs (0052 seam).
 export const SSM_PARAM_CSP_ALLOWLIST = 'csp-allowlist'
 

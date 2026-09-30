@@ -1,4 +1,5 @@
 import { logger } from '@/app'
+import { config } from '@/config'
 import { createOperationMatcher } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
@@ -47,7 +48,7 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
       logger.debug(`Invalid or expired token, url: ${req.url}`)
       return res.status(401).json({ error: 'Invalid or expired token' })
     }
-    req.user = session
+    req.user = { ...session, roles: sessionRoles(session.roles, session.acc) }
 
     // 5. Role-based check
     const requiredRoles = operation['x-roles'] || []
@@ -59,4 +60,14 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
 
     next()
   }
+}
+
+/**
+ * The token's own roles plus `staff` for an account on `config.auth.staffAccountIds`. Decided per
+ * request rather than baked into the token, so taking someone off the list takes effect at once.
+ */
+export function sessionRoles(tokenRoles: string[] | undefined, accountId: string | undefined): string[] {
+  const roles = new Set(tokenRoles ?? [])
+  if (accountId && (config.auth?.staffAccountIds ?? []).includes(accountId)) roles.add('staff')
+  return [...roles]
 }
