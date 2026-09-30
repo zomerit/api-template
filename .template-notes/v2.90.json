@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.90",
+  "released": "2026-09-30",
+  "impact": "visible",
+  "title": "Staff-only backoffice access control",
+  "summary": "You can now designate specific accounts as staff, giving them access to restricted backoffice routes that regular users cannot reach.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Specific accounts can now be granted staff access to restricted backoffice areas."
+    },
+    {
+      "kind": "feature",
+      "text": "Removing staff access takes effect immediately, without waiting for sessions to expire."
+    },
+    {
+      "kind": "improvement",
+      "text": "Staff accounts can be configured via an environment variable or settings parameter."
+    }
+  ],
+  "breaking": []
+}
