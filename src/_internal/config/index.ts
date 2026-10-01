@@ -22,6 +22,8 @@ import {
   SSM_PARAM_ADMIN_ACCOUNT_IDS,
   SSM_PARAM_SESSION_TTL_SECONDS,
   SSM_PARAM_TOKEN_SECRET,
+  SSM_PARAM_VAPID_PRIVATE_KEY,
+  SSM_PARAM_VAPID_PUBLIC_KEY,
 } from '@/constants'
 import Joi from 'joi'
 import path from 'path'
@@ -139,6 +141,18 @@ export type ConfigBase = {
     /** How long a private read URL stays valid, in seconds. */
     urlTtlSeconds: number
   }
+
+  // RFC 0107 — Web Push for the Notifications service. Env `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`,
+  // or SSM `vapid-public-key` / `vapid-private-key`. `isConfigured` is false without them (the Build
+  // sandbox, a local checkout, a server set up before the service): `notify` then logs what it would
+  // have pushed instead of failing.
+  push: {
+    isConfigured: boolean
+    publicKey: string
+    privateKey: string
+    /** Who the push services contact about this sender — the site's https URL, or a mailto:. */
+    subject: string
+  }
 }
 
 type EnvVars = {
@@ -153,6 +167,9 @@ type EnvVars = {
   TOKEN_SECRET?: string
   SESSION_TTL_SECONDS?: number
   REFRESH_TTL_SECONDS?: number
+  VAPID_PUBLIC_KEY?: string
+  VAPID_PRIVATE_KEY?: string
+  VAPID_SUBJECT?: string
 } & NodeJS.ProcessEnv
 
 export type BaseConfigContext = {
@@ -269,6 +286,8 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
       urlTtlSeconds: 15 * 60,
     },
 
+    push: pushConfig(envVars, ssmParams),
+
     oidc: null,
   }
 
@@ -293,6 +312,20 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     envVars,
     ssmParams,
     prefix,
+  }
+}
+
+function pushConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['push'] {
+  const publicKey = envVars.VAPID_PUBLIC_KEY || ssmParams[SSM_PARAM_VAPID_PUBLIC_KEY] || ''
+  const privateKey = envVars.VAPID_PRIVATE_KEY || ssmParams[SSM_PARAM_VAPID_PRIVATE_KEY] || ''
+  // Push services (Apple's especially) refuse an http: or localhost subject.
+  const homePageUrl: string = envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ''
+  const siteUrl = homePageUrl.startsWith('https://') && !homePageUrl.includes('localhost') ? homePageUrl : ''
+  return {
+    isConfigured: Boolean(publicKey && privateKey),
+    publicKey,
+    privateKey,
+    subject: envVars.VAPID_SUBJECT || siteUrl || 'mailto:no-reply@sapilon.com',
   }
 }
 

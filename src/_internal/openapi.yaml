@@ -277,6 +277,105 @@ paths:
       tags:
         - Auth
 
+  # RFC 0107 — the push half of the Notifications service (`_internal/features/notifications`).
+  /notifications/push-key:
+    get:
+      operationId: notifications/get-push-key
+      summary: The public key a device subscribes to push with
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - publicKey
+                properties:
+                  publicKey:
+                    type: string
+                    nullable: true
+                    description: The VAPID public key (base64url), or null when push is not set up here.
+      tags:
+        - Notifications
+
+  /notifications/devices:
+    post:
+      operationId: notifications/register-push-device
+      summary: Register (or refresh) this device for push, for the caller
+      description: >-
+        Keyed by the endpoint — a device already registered, even for another account, is
+        updated and moves to the caller.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - endpoint
+                - keys
+                - timeZone
+              properties:
+                endpoint:
+                  type: string
+                  format: uri
+                  maxLength: 2048
+                keys:
+                  type: object
+                  required:
+                    - p256dh
+                    - auth
+                  properties:
+                    p256dh:
+                      type: string
+                      maxLength: 512
+                    auth:
+                      type: string
+                      maxLength: 512
+                timeZone:
+                  type: string
+                  maxLength: 64
+                  description: The device's IANA time zone (e.g. Europe/Amsterdam).
+      responses:
+        '204':
+          description: Saved
+        '400':
+          description: The time zone is not one this server knows.
+        '503':
+          description: Push is not set up in this environment.
+      tags:
+        - Notifications
+
+  /notifications/devices/remove:
+    post:
+      operationId: notifications/unregister-push-device
+      summary: Stop pushing to this device
+      description: Removes the caller's device with this endpoint; succeeds when there is none.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - endpoint
+              properties:
+                endpoint:
+                  type: string
+                  maxLength: 2048
+      responses:
+        '204':
+          description: Removed
+      tags:
+        - Notifications
+
 components:
   securitySchemes:
     bearerAuth:

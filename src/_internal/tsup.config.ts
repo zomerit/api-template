@@ -1,5 +1,5 @@
 import { execSync } from 'child_process'
-import { existsSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import { defineConfig, type Options } from 'tsup'
 
 /** The commit being built — `unknown` outside a git checkout (a CI artifact, a Docker context). */
@@ -34,12 +34,24 @@ function optionalJobsModule(): NonNullable<Options['esbuildPlugins']> {
   ]
 }
 
+/**
+ * Dependencies installed from a local folder (`file:../x`). The Docker image copies only this app's
+ * `package.json` and `dist`, so a sibling folder never reaches it — bundle them in instead of
+ * leaving a `require` that fails at boot.
+ */
+function localPackages(): string[] {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const deps: Record<string, string> = { ...pkg.dependencies, ...pkg.optionalDependencies }
+  return Object.keys(deps).filter((name) => deps[name].startsWith('file:'))
+}
+
 export default defineConfig({
   entry: ['src/index.ts', 'src/lambda.ts'],
   splitting: false,
   sourcemap: true,
   clean: true,
   outDir: 'dist',
+  noExternal: localPackages(),
   esbuildPlugins: optionalJobsModule(),
   define: {
     // esbuild `define` values must be valid JS literals. The build's version is its commit —

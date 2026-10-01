@@ -38,6 +38,11 @@ export const SSM_PARAM_FILES_MAX_SIZE_MB = 'files-max-size-mb'
 export const SSM_PARAM_FILES_QUOTA_GB = 'files-quota-gb'
 export const SSM_PARAM_FILES_ALLOWED_CONTENT_TYPES = 'files-allowed-content-types'
 
+// Notifications service (RFC 0107 §7) — the Web Push (VAPID) key pair, written once per environment
+// by `setup-ssm-parameter-store` and never replaced: a new key strands every device's subscription.
+export const SSM_PARAM_VAPID_PUBLIC_KEY = 'vapid-public-key'
+export const SSM_PARAM_VAPID_PRIVATE_KEY = 'vapid-private-key'
+
 /** Permissive-with-blocklist (RFC 0073 §6): everything except executables. */
 export const FILES_DEFAULT_ALLOWED_CONTENT_TYPES =
   '*,!application/x-msdownload,!application/x-msdos-program,!application/x-sh,!application/x-executable'
