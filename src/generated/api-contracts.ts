@@ -178,6 +178,43 @@ export type TestAccountsDto = {
 }
 export type TestAccountsResponse = TestAccountsDto | HttpResponse
 
+export type GetPushKeyRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetPushKeyDto = {
+  /** The VAPID public key (base64url), or null when push is not set up here. */
+  publicKey: string | null
+}
+export type GetPushKeyResponse = GetPushKeyDto | HttpResponse
+
+export type RegisterPushDeviceRequest = HttpRequest & {
+  params: never
+  body: {
+    endpoint: string
+    keys: {
+      p256dh: string
+      auth: string
+    }
+    /** The device's IANA time zone (e.g. Europe/Amsterdam). */
+    timeZone: string
+  }
+}
+
+export type RegisterPushDeviceDto = unknown
+export type RegisterPushDeviceResponse = RegisterPushDeviceDto | HttpResponse
+
+export type UnregisterPushDeviceRequest = HttpRequest & {
+  params: never
+  body: {
+    endpoint: string
+  }
+}
+
+export type UnregisterPushDeviceDto = unknown
+export type UnregisterPushDeviceResponse = UnregisterPushDeviceDto | HttpResponse
+
 export type CreateFileUploadRequest = HttpRequest & {
   params: never
   body: {

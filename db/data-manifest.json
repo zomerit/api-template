@@ -1,12 +1,24 @@
 {
   "version": 1,
   "tables": {
-    "accounts": { "class": "content", "sensitive": ["email", "mobile"] },
-    "email_send_log": { "class": "transactional" },
+    "accounts": {
+      "class": "content",
+      "sensitive": ["email", "mobile"]
+    },
+    "email_send_log": {
+      "class": "transactional"
+    },
     "files": {
       "class": "content",
       "storage": "files",
       "sensitive": ["owner_id"]
+    },
+    "notification_devices": {
+      "class": "system"
+    },
+    "notification_deliveries": {
+      "class": "system",
+      "parent": "notification_devices"
     }
   }
 }

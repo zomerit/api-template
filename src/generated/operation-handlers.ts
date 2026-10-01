@@ -17,6 +17,9 @@ import logout from '../_internal/features/auth/logout'
 import callback from '../_internal/features/auth/callback'
 import test from '../_internal/features/auth/test'
 import test_accounts from '../_internal/features/auth/test-accounts'
+import get_push_key from '../_internal/features/notifications/get-push-key'
+import register_push_device from '../_internal/features/notifications/register-push-device'
+import unregister_push_device from '../_internal/features/notifications/unregister-push-device'
 import create_file_upload from '../features/files/create-file-upload'
 import complete_file_upload from '../features/files/complete-file-upload'
 import get_file_urls from '../features/files/get-file-urls'
@@ -36,6 +39,9 @@ export const handlers = {
   'auth/callback': callback,
   'auth/test': test,
   'auth/test-accounts': test_accounts,
+  'notifications/get-push-key': get_push_key,
+  'notifications/register-push-device': register_push_device,
+  'notifications/unregister-push-device': unregister_push_device,
   'files/create-file-upload': create_file_upload,
   'files/complete-file-upload': complete_file_upload,
   'files/get-file-urls': get_file_urls,

@@ -55,3 +55,12 @@ export {
   files,
   type FileRow,
 } from "@internal/features/files/schema";
+
+// ─── Notifications service (RFC 0107 §5) ─────────────────────────────────────
+// The devices that allowed push, and what was already sent to each — owned by the
+// `_internal/features/notifications` plugin, re-exported here so drizzle-kit sees them.
+export {
+  notificationDeliveries,
+  notificationDevices,
+  type PushDevice,
+} from "@internal/features/notifications/schema";
