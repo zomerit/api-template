@@ -110,6 +110,26 @@ transport that keeps objects on disk and serves them from api routes, so the sam
 unchanged once the service is enabled. Never work around a missing capability by inventing a
 URL or writing bytes yourself: if a call throws, the message says what is wrong.
 
+## Notifications — the Notifications service plugin (RFC 0107)
+
+To tell users something happened while the app is closed or the screen is off, use
+**`_internal/features/notifications`** — never anything else:
+
+- **`notify({ to, title, body?, url?, tag?, dedupeKey?, ttlSeconds?, urgency?, requireInteraction? })`**
+  pushes to every device the accounts in `to` allowed. `url` is where a tap goes. Same `tag`
+  replaces the earlier notification on the device; same `dedupeKey` is sent at most once per
+  device, so a job may run twice or in parallel safely. Give anything time-bound a short
+  `ttlSeconds` — a late reminder is worse than none.
+- **`listPushDevices(accountIds)`** then **`notify({ devices, … })`** when the app picks per
+  device — e.g. a reminder at 09:30 _in each device's own_ `timeZone`.
+- **`removePushDevices(accountId)`** when an account is deleted.
+
+`notify` sends now; an app that notifies at a time keeps its own schedule (a background job)
+and calls it when something is due. It never throws for a failing device. Where push isn't
+set up (the Build server, a local checkout) it logs what it would have sent and returns
+`{ sent: 0 }`, so the same code runs unchanged. Never add a push SDK (Firebase, OneSignal),
+VAPID keys, or a device table of your own — the plugin owns `notification_devices`.
+
 ## Testing
 
 Tests are keyed to features **by path** (RFC 0039): the Tests page maps each file to a feature and a layer from where it lives, so a test anywhere else counts toward nothing.
