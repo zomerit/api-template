@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "v2.91",
+  "released": "2026-10-01",
+  "impact": "visible",
+  "title": "Push Notifications Support Added",
+  "summary": "Apps can now send push notifications to users' devices even when the app is closed or the screen is off.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Apps can now send push notifications to users outside the open app"
+    },
+    {
+      "kind": "feature",
+      "text": "Notifications reach every device a user has approved, across platforms"
+    },
+    {
+      "kind": "feature",
+      "text": "Duplicate notifications are automatically prevented, even if sent twice"
+    },
+    {
+      "kind": "improvement",
+      "text": "Time-zone-aware notifications can target each user's local schedule"
+    }
+  ],
+  "breaking": []
+}
