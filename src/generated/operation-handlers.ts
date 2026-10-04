@@ -20,6 +20,18 @@ import test_accounts from '../_internal/features/auth/test-accounts'
 import get_push_key from '../_internal/features/notifications/get-push-key'
 import register_push_device from '../_internal/features/notifications/register-push-device'
 import unregister_push_device from '../_internal/features/notifications/unregister-push-device'
+import get_my_access from '../_internal/features/access/get-my-access'
+import get_access_catalog from '../_internal/features/access/get-access-catalog'
+import list_access_roles from '../_internal/features/access/list-access-roles'
+import create_access_role from '../_internal/features/access/create-access-role'
+import update_access_role from '../_internal/features/access/update-access-role'
+import delete_access_role from '../_internal/features/access/delete-access-role'
+import put_access_role_statements from '../_internal/features/access/put-access-role-statements'
+import get_access_role_members from '../_internal/features/access/get-access-role-members'
+import put_access_role_members from '../_internal/features/access/put-access-role-members'
+import get_access_account_statements from '../_internal/features/access/get-access-account-statements'
+import put_access_account_statements from '../_internal/features/access/put-access-account-statements'
+import check_access from '../_internal/features/access/check-access'
 import create_file_upload from '../features/files/create-file-upload'
 import complete_file_upload from '../features/files/complete-file-upload'
 import get_file_urls from '../features/files/get-file-urls'
@@ -42,6 +54,18 @@ export const handlers = {
   'notifications/get-push-key': get_push_key,
   'notifications/register-push-device': register_push_device,
   'notifications/unregister-push-device': unregister_push_device,
+  'access/get-my-access': get_my_access,
+  'access/get-access-catalog': get_access_catalog,
+  'access/list-access-roles': list_access_roles,
+  'access/create-access-role': create_access_role,
+  'access/update-access-role': update_access_role,
+  'access/delete-access-role': delete_access_role,
+  'access/put-access-role-statements': put_access_role_statements,
+  'access/get-access-role-members': get_access_role_members,
+  'access/put-access-role-members': put_access_role_members,
+  'access/get-access-account-statements': get_access_account_statements,
+  'access/put-access-account-statements': put_access_account_statements,
+  'access/check-access': check_access,
   'files/create-file-upload': create_file_upload,
   'files/complete-file-upload': complete_file_upload,
   'files/get-file-urls': get_file_urls,

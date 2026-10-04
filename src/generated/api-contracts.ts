@@ -157,6 +157,8 @@ export type TestRequest = HttpRequest & {
     email: string
     firstName?: string
     lastName?: string
+    /** Adds the account to this role (a "New test user as Finance", RFC 0112). */
+    roleKey?: string
   }
 }
 
@@ -174,6 +176,13 @@ export type TestAccountsDto = {
     email: string
     firstName?: string | null
     lastName?: string | null
+    /** Names of the roles the account is in (empty without the access model). */
+    roles?: string[]
+  }[]
+  /** The roles a new test user can be created into. */
+  roleChoices?: {
+    key: string
+    name: string
   }[]
 }
 export type TestAccountsResponse = TestAccountsDto | HttpResponse
@@ -214,6 +223,282 @@ export type UnregisterPushDeviceRequest = HttpRequest & {
 
 export type UnregisterPushDeviceDto = unknown
 export type UnregisterPushDeviceResponse = UnregisterPushDeviceDto | HttpResponse
+
+export type GetMyAccessRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetMyAccessDto = {
+  roles: string[]
+  compiled: {
+    allow: {
+      action: string
+      resource: string
+    }[]
+    deny: {
+      action: string
+      resource: string
+    }[]
+  }
+}
+export type GetMyAccessResponse = GetMyAccessDto | HttpResponse
+
+export type GetAccessCatalogRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetAccessCatalogDto = {
+  actions: {
+    key: string
+    label: string
+    implies: string[]
+  }[]
+  resources: {
+    key: string
+    label: string
+    actions: string[]
+    records: boolean
+  }[]
+  permissions: {
+    key: string
+    label: string
+    description?: string
+    grants: {
+      action: string
+      resource: string
+    }[]
+  }[]
+  defaultRole: string
+}
+export type GetAccessCatalogResponse = GetAccessCatalogDto | HttpResponse
+
+export type ListAccessRolesRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type ListAccessRolesDto = {
+  roles: {
+    id: string
+    key: string
+    name: string
+    description?: string | null
+    source: 'declared' | 'app'
+    /** Keys of the roles this role includes. */
+    includes: string[]
+    statements: {
+      effect: 'allow' | 'deny'
+      permission?: string
+      action?: string
+      resource?: string
+    }[]
+    memberCount: number
+  }[]
+}
+export type ListAccessRolesResponse = ListAccessRolesDto | HttpResponse
+
+export type CreateAccessRoleRequest = HttpRequest & {
+  params: never
+  body: {
+    name: string
+    description?: string
+  }
+}
+
+export type CreateAccessRoleDto = {
+  id: string
+  key: string
+  name: string
+  description?: string | null
+  source: 'declared' | 'app'
+  /** Keys of the roles this role includes. */
+  includes: string[]
+  statements: {
+    effect: 'allow' | 'deny'
+    permission?: string
+    action?: string
+    resource?: string
+  }[]
+  memberCount: number
+}
+export type CreateAccessRoleResponse = CreateAccessRoleDto | HttpResponse
+
+export type UpdateAccessRoleRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: {
+    name?: string
+    description?: string | null
+  }
+}
+
+export type UpdateAccessRoleDto = {
+  id: string
+  key: string
+  name: string
+  description?: string | null
+  source: 'declared' | 'app'
+  /** Keys of the roles this role includes. */
+  includes: string[]
+  statements: {
+    effect: 'allow' | 'deny'
+    permission?: string
+    action?: string
+    resource?: string
+  }[]
+  memberCount: number
+}
+export type UpdateAccessRoleResponse = UpdateAccessRoleDto | HttpResponse
+
+export type DeleteAccessRoleRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type DeleteAccessRoleDto = unknown
+export type DeleteAccessRoleResponse = DeleteAccessRoleDto | HttpResponse
+
+export type PutAccessRoleStatementsRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: {
+    statements: {
+      effect: 'allow' | 'deny'
+      permission?: string
+      action?: string
+      resource?: string
+    }[]
+  }
+}
+
+export type PutAccessRoleStatementsDto = {
+  id: string
+  key: string
+  name: string
+  description?: string | null
+  source: 'declared' | 'app'
+  /** Keys of the roles this role includes. */
+  includes: string[]
+  statements: {
+    effect: 'allow' | 'deny'
+    permission?: string
+    action?: string
+    resource?: string
+  }[]
+  memberCount: number
+}
+export type PutAccessRoleStatementsResponse = PutAccessRoleStatementsDto | HttpResponse
+
+export type GetAccessRoleMembersRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: never
+}
+
+export type GetAccessRoleMembersDto = {
+  accounts: {
+    id: string
+    email?: string | null
+    name?: string | null
+  }[]
+  /** Keys of the roles this role includes. */
+  includes: string[]
+}
+export type GetAccessRoleMembersResponse = GetAccessRoleMembersDto | HttpResponse
+
+export type PutAccessRoleMembersRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: {
+    accountIds: string[]
+    includes?: string[]
+  }
+}
+
+export type PutAccessRoleMembersDto = {
+  accounts: {
+    id: string
+    email?: string | null
+    name?: string | null
+  }[]
+  /** Keys of the roles this role includes. */
+  includes: string[]
+}
+export type PutAccessRoleMembersResponse = PutAccessRoleMembersDto | HttpResponse
+
+export type GetAccessAccountStatementsRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: never
+}
+
+export type GetAccessAccountStatementsDto = {
+  statements: {
+    effect: 'allow' | 'deny'
+    permission?: string
+    action?: string
+    resource?: string
+  }[]
+  /** Keys of the roles the account holds, included ones too. */
+  roles: string[]
+}
+export type GetAccessAccountStatementsResponse = GetAccessAccountStatementsDto | HttpResponse
+
+export type PutAccessAccountStatementsRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: {
+    statements: {
+      effect: 'allow' | 'deny'
+      permission?: string
+      action?: string
+      resource?: string
+    }[]
+  }
+}
+
+export type PutAccessAccountStatementsDto = {
+  statements: {
+    effect: 'allow' | 'deny'
+    permission?: string
+    action?: string
+    resource?: string
+  }[]
+  /** Keys of the roles the account holds, included ones too. */
+  roles: string[]
+}
+export type PutAccessAccountStatementsResponse = PutAccessAccountStatementsDto | HttpResponse
+
+export type CheckAccessRequest = HttpRequest & {
+  params: never
+  body: {
+    accountId: string
+    action: string
+    resource: string
+  }
+}
+
+export type CheckAccessDto = {
+  decision: boolean
+  by?: {
+    effect: 'allow' | 'deny'
+    action: string
+    resource: string
+    /** The permission the statement came through. */
+    via?: string
+  }
+}
+export type CheckAccessResponse = CheckAccessDto | HttpResponse
 
 export type CreateFileUploadRequest = HttpRequest & {
   params: never

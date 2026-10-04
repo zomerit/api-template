@@ -419,6 +419,11 @@ export const openapi = {
                     type: 'string',
                     maxLength: 100,
                   },
+                  roleKey: {
+                    type: 'string',
+                    maxLength: 100,
+                    description: 'Adds the account to this role (a "New test user as Finance", RFC 0112).',
+                  },
                 },
               },
             },
@@ -458,6 +463,29 @@ export const openapi = {
                           lastName: {
                             type: 'string',
                             nullable: true,
+                          },
+                          roles: {
+                            type: 'array',
+                            items: {
+                              type: 'string',
+                            },
+                            description: 'Names of the roles the account is in (empty without the access model).',
+                          },
+                        },
+                      },
+                    },
+                    roleChoices: {
+                      type: 'array',
+                      description: 'The roles a new test user can be created into.',
+                      items: {
+                        type: 'object',
+                        required: ['key', 'name'],
+                        properties: {
+                          key: {
+                            type: 'string',
+                          },
+                          name: {
+                            type: 'string',
                           },
                         },
                       },
@@ -598,6 +626,1116 @@ export const openapi = {
           },
         },
         tags: ['Notifications'],
+      },
+    },
+    '/api/access/me': {
+      get: {
+        operationId: 'access/get-my-access',
+        summary: "The caller's roles and compiled allows and denies, for `useAccess`",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['roles', 'compiled'],
+                  properties: {
+                    roles: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                    },
+                    compiled: {
+                      type: 'object',
+                      required: ['allow', 'deny'],
+                      properties: {
+                        allow: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            required: ['action', 'resource'],
+                            properties: {
+                              action: {
+                                type: 'string',
+                              },
+                              resource: {
+                                type: 'string',
+                              },
+                            },
+                          },
+                        },
+                        deny: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            required: ['action', 'resource'],
+                            properties: {
+                              action: {
+                                type: 'string',
+                              },
+                              resource: {
+                                type: 'string',
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '404': {
+            description: 'This app has no access model.',
+          },
+        },
+        tags: ['Access'],
+      },
+    },
+    '/api/access/catalog': {
+      get: {
+        operationId: 'access/get-access-catalog',
+        summary: "The app's access vocabulary — actions, resources, permissions",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['actions', 'resources', 'permissions', 'defaultRole'],
+                  properties: {
+                    actions: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['key', 'label', 'implies'],
+                        properties: {
+                          key: {
+                            type: 'string',
+                          },
+                          label: {
+                            type: 'string',
+                          },
+                          implies: {
+                            type: 'array',
+                            items: {
+                              type: 'string',
+                            },
+                          },
+                        },
+                      },
+                    },
+                    resources: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['key', 'label', 'actions', 'records'],
+                        properties: {
+                          key: {
+                            type: 'string',
+                          },
+                          label: {
+                            type: 'string',
+                          },
+                          actions: {
+                            type: 'array',
+                            items: {
+                              type: 'string',
+                            },
+                          },
+                          records: {
+                            type: 'boolean',
+                          },
+                        },
+                      },
+                    },
+                    permissions: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['key', 'label', 'grants'],
+                        properties: {
+                          key: {
+                            type: 'string',
+                          },
+                          label: {
+                            type: 'string',
+                          },
+                          description: {
+                            type: 'string',
+                          },
+                          grants: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              required: ['action', 'resource'],
+                              properties: {
+                                action: {
+                                  type: 'string',
+                                },
+                                resource: {
+                                  type: 'string',
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    defaultRole: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '404': {
+            description: 'This app has no access model.',
+          },
+        },
+        tags: ['Access'],
+      },
+    },
+    '/api/access/roles': {
+      get: {
+        operationId: 'access/list-access-roles',
+        summary: 'Roles with their statements, includes and member counts',
+        description: 'Needs `view` on `access`.',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['roles'],
+                  properties: {
+                    roles: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'key', 'name', 'source', 'includes', 'statements', 'memberCount'],
+                        properties: {
+                          id: {
+                            type: 'string',
+                          },
+                          key: {
+                            type: 'string',
+                          },
+                          name: {
+                            type: 'string',
+                          },
+                          description: {
+                            type: 'string',
+                            nullable: true,
+                          },
+                          source: {
+                            type: 'string',
+                            enum: ['declared', 'app'],
+                          },
+                          includes: {
+                            type: 'array',
+                            items: {
+                              type: 'string',
+                            },
+                            description: 'Keys of the roles this role includes.',
+                          },
+                          statements: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              required: ['effect'],
+                              properties: {
+                                effect: {
+                                  type: 'string',
+                                  enum: ['allow', 'deny'],
+                                },
+                                permission: {
+                                  type: 'string',
+                                },
+                                action: {
+                                  type: 'string',
+                                },
+                                resource: {
+                                  type: 'string',
+                                },
+                              },
+                            },
+                          },
+                          memberCount: {
+                            type: 'integer',
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'This app has no access model.',
+          },
+        },
+        tags: ['Access'],
+      },
+      post: {
+        operationId: 'access/create-access-role',
+        summary: 'Create an app role',
+        description: 'Needs `edit` on `access`. The role belongs to the app (not access.json), keyed `app-<uuid>`.',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name'],
+                properties: {
+                  name: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 80,
+                  },
+                  description: {
+                    type: 'string',
+                    maxLength: 500,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['id', 'key', 'name', 'source', 'includes', 'statements', 'memberCount'],
+                  properties: {
+                    id: {
+                      type: 'string',
+                    },
+                    key: {
+                      type: 'string',
+                    },
+                    name: {
+                      type: 'string',
+                    },
+                    description: {
+                      type: 'string',
+                      nullable: true,
+                    },
+                    source: {
+                      type: 'string',
+                      enum: ['declared', 'app'],
+                    },
+                    includes: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                      description: 'Keys of the roles this role includes.',
+                    },
+                    statements: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['effect'],
+                        properties: {
+                          effect: {
+                            type: 'string',
+                            enum: ['allow', 'deny'],
+                          },
+                          permission: {
+                            type: 'string',
+                          },
+                          action: {
+                            type: 'string',
+                          },
+                          resource: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                    },
+                    memberCount: {
+                      type: 'integer',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'This app has no access model.',
+          },
+        },
+        tags: ['Access'],
+      },
+    },
+    '/api/access/roles/{id}': {
+      patch: {
+        operationId: 'access/update-access-role',
+        summary: 'Rename an app role',
+        description: "Needs `edit` on `access`. A declared role is set by the app's builder — 409.",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 80,
+                  },
+                  description: {
+                    type: 'string',
+                    maxLength: 500,
+                    nullable: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['id', 'key', 'name', 'source', 'includes', 'statements', 'memberCount'],
+                  properties: {
+                    id: {
+                      type: 'string',
+                    },
+                    key: {
+                      type: 'string',
+                    },
+                    name: {
+                      type: 'string',
+                    },
+                    description: {
+                      type: 'string',
+                      nullable: true,
+                    },
+                    source: {
+                      type: 'string',
+                      enum: ['declared', 'app'],
+                    },
+                    includes: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                      description: 'Keys of the roles this role includes.',
+                    },
+                    statements: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['effect'],
+                        properties: {
+                          effect: {
+                            type: 'string',
+                            enum: ['allow', 'deny'],
+                          },
+                          permission: {
+                            type: 'string',
+                          },
+                          action: {
+                            type: 'string',
+                          },
+                          resource: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                    },
+                    memberCount: {
+                      type: 'integer',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'No such role, or this app has no access model.',
+          },
+          '409': {
+            description: "The role is declared by the app's builder.",
+          },
+        },
+        tags: ['Access'],
+      },
+      delete: {
+        operationId: 'access/delete-access-role',
+        summary: 'Delete an app role',
+        description: 'Needs `edit` on `access`. A declared role cannot be deleted — 409.',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        responses: {
+          '204': {
+            description: 'Deleted',
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'No such role, or this app has no access model.',
+          },
+          '409': {
+            description: "The role is declared by the app's builder.",
+          },
+        },
+        tags: ['Access'],
+      },
+    },
+    '/api/access/roles/{id}/statements': {
+      put: {
+        operationId: 'access/put-access-role-statements',
+        summary: "Replace an app role's statements",
+        description:
+          "Needs `edit` on `access`. A declared role's statements are the builder's — 409; so is a deny on a role an admin belongs to.",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['statements'],
+                properties: {
+                  statements: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['effect'],
+                      properties: {
+                        effect: {
+                          type: 'string',
+                          enum: ['allow', 'deny'],
+                        },
+                        permission: {
+                          type: 'string',
+                        },
+                        action: {
+                          type: 'string',
+                        },
+                        resource: {
+                          type: 'string',
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['id', 'key', 'name', 'source', 'includes', 'statements', 'memberCount'],
+                  properties: {
+                    id: {
+                      type: 'string',
+                    },
+                    key: {
+                      type: 'string',
+                    },
+                    name: {
+                      type: 'string',
+                    },
+                    description: {
+                      type: 'string',
+                      nullable: true,
+                    },
+                    source: {
+                      type: 'string',
+                      enum: ['declared', 'app'],
+                    },
+                    includes: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                      description: 'Keys of the roles this role includes.',
+                    },
+                    statements: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['effect'],
+                        properties: {
+                          effect: {
+                            type: 'string',
+                            enum: ['allow', 'deny'],
+                          },
+                          permission: {
+                            type: 'string',
+                          },
+                          action: {
+                            type: 'string',
+                          },
+                          resource: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                    },
+                    memberCount: {
+                      type: 'integer',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': {
+            description: 'A statement names a resource, action or permission the app never declared.',
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'No such role, or this app has no access model.',
+          },
+          '409': {
+            description: 'A guardrail refused the change.',
+          },
+        },
+        tags: ['Access'],
+      },
+    },
+    '/api/access/roles/{id}/members': {
+      get: {
+        operationId: 'access/get-access-role-members',
+        summary: "A role's member accounts and included roles",
+        description: 'Needs `view` on `access`.',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['accounts', 'includes'],
+                  properties: {
+                    accounts: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id'],
+                        properties: {
+                          id: {
+                            type: 'string',
+                          },
+                          email: {
+                            type: 'string',
+                            nullable: true,
+                          },
+                          name: {
+                            type: 'string',
+                            nullable: true,
+                          },
+                        },
+                      },
+                    },
+                    includes: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                      description: 'Keys of the roles this role includes.',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'No such role, or this app has no access model.',
+          },
+        },
+        tags: ['Access'],
+      },
+      put: {
+        operationId: 'access/put-access-role-members',
+        summary: "Replace a role's member accounts and included roles",
+        description:
+          "Needs `edit` on `access`. A declared role's includes are the builder's (only its accounts change). The last member of `admin` cannot be removed; including a role in itself, directly or through others, is refused.",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['accountIds'],
+                properties: {
+                  accountIds: {
+                    type: 'array',
+                    items: {
+                      type: 'string',
+                      format: 'uuid',
+                    },
+                  },
+                  includes: {
+                    type: 'array',
+                    items: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['accounts', 'includes'],
+                  properties: {
+                    accounts: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id'],
+                        properties: {
+                          id: {
+                            type: 'string',
+                          },
+                          email: {
+                            type: 'string',
+                            nullable: true,
+                          },
+                          name: {
+                            type: 'string',
+                            nullable: true,
+                          },
+                        },
+                      },
+                    },
+                    includes: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                      description: 'Keys of the roles this role includes.',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'No such role, or this app has no access model.',
+          },
+          '409': {
+            description: 'A guardrail refused the change.',
+          },
+        },
+        tags: ['Access'],
+      },
+    },
+    '/api/access/accounts/{id}/statements': {
+      get: {
+        operationId: 'access/get-access-account-statements',
+        summary: 'Statements attached to one account (exceptions)',
+        description: 'Needs `view` on `access`.',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['statements', 'roles'],
+                  properties: {
+                    statements: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['effect'],
+                        properties: {
+                          effect: {
+                            type: 'string',
+                            enum: ['allow', 'deny'],
+                          },
+                          permission: {
+                            type: 'string',
+                          },
+                          action: {
+                            type: 'string',
+                          },
+                          resource: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                    },
+                    roles: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                      description: 'Keys of the roles the account holds, included ones too.',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'This app has no access model.',
+          },
+        },
+        tags: ['Access'],
+      },
+      put: {
+        operationId: 'access/put-access-account-statements',
+        summary: 'Replace the statements attached to one account',
+        description: 'Needs `edit` on `access`. A deny on an `admin` member is refused — 409.',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['statements'],
+                properties: {
+                  statements: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['effect'],
+                      properties: {
+                        effect: {
+                          type: 'string',
+                          enum: ['allow', 'deny'],
+                        },
+                        permission: {
+                          type: 'string',
+                        },
+                        action: {
+                          type: 'string',
+                        },
+                        resource: {
+                          type: 'string',
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['statements', 'roles'],
+                  properties: {
+                    statements: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['effect'],
+                        properties: {
+                          effect: {
+                            type: 'string',
+                            enum: ['allow', 'deny'],
+                          },
+                          permission: {
+                            type: 'string',
+                          },
+                          action: {
+                            type: 'string',
+                          },
+                          resource: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                    },
+                    roles: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                      description: 'Keys of the roles the account holds, included ones too.',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': {
+            description: 'A statement names a resource, action or permission the app never declared.',
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'This app has no access model.',
+          },
+          '409': {
+            description: 'A guardrail refused the change.',
+          },
+        },
+        tags: ['Access'],
+      },
+    },
+    '/api/access/check': {
+      post: {
+        operationId: 'access/check-access',
+        summary: 'Can this account do this, and which statement decided it',
+        description: 'Needs `view` on `access`.',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['accountId', 'action', 'resource'],
+                properties: {
+                  accountId: {
+                    type: 'string',
+                    format: 'uuid',
+                  },
+                  action: {
+                    type: 'string',
+                    maxLength: 80,
+                  },
+                  resource: {
+                    type: 'string',
+                    maxLength: 200,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['decision'],
+                  properties: {
+                    decision: {
+                      type: 'boolean',
+                    },
+                    by: {
+                      type: 'object',
+                      required: ['effect', 'action', 'resource'],
+                      properties: {
+                        effect: {
+                          type: 'string',
+                          enum: ['allow', 'deny'],
+                        },
+                        action: {
+                          type: 'string',
+                        },
+                        resource: {
+                          type: 'string',
+                        },
+                        via: {
+                          type: 'string',
+                          description: 'The permission the statement came through.',
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'This app has no access model.',
+          },
+        },
+        tags: ['Access'],
       },
     },
     '/api/files/uploads': {
