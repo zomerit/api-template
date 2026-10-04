@@ -20,6 +20,7 @@ import {
   SSM_PARAM_FILES_QUOTA_GB,
   SSM_PARAM_REFRESH_TTL_SECONDS,
   SSM_PARAM_SAPILON_KEY,
+  SSM_PARAM_SECRETS,
   SSM_PARAM_ADMIN_ACCOUNT_IDS,
   SSM_PARAM_SESSION_TTL_SECONDS,
   SSM_PARAM_TOKEN_SECRET,
@@ -30,6 +31,7 @@ import Joi from 'joi'
 import path from 'path'
 import { Client } from 'openid-client'
 import { initOidcConfig } from './init-oidc-config'
+import { loadProjectSecrets } from './project-secrets'
 
 export type OidcConfig = {
   issuer: string
@@ -42,6 +44,8 @@ export type OidcConfig = {
 }
 
 export type ConfigBase = {
+  /** RFC 0114 §8 — the project's own secrets; read them through `secrets.get(name)`, never from here. */
+  secrets: Readonly<Record<string, string>>
   port: number
   env: string
   region: string
@@ -225,6 +229,7 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
   const ssmParams = hasSsmParams ? await loadSsmParams(region, prefix) : ({} as Record<string, string>)
 
   const config: ConfigBase = {
+    secrets: loadProjectSecrets(ssmParams[SSM_PARAM_SECRETS]),
     port: +envVars.PORT || 3000,
     env,
     region,
