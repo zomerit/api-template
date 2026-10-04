@@ -75,20 +75,11 @@ RETURNS uuid LANGUAGE sql VOLATILE AS $$
 $$;
 SQL
 
-# Schema from scratch, built the way every server builds it: the platform's own migrations
-# (src/_internal/db/) first, then the app's (db/), file by file in name order. A migration that
-# fails on a fresh database fails here, rather than on the next new server or at publish.
-MIGRATE_LOG="$(mktemp)"
-for f in src/_internal/db/[0-9][0-9][0-9][0-9]_*.sql db/[0-9][0-9][0-9][0-9]_*.sql; do
-  [ -f "$f" ] || continue
-  if ! psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f" >"$MIGRATE_LOG" 2>&1; then
-    cat "$MIGRATE_LOG" >&2
-    rm -f "$MIGRATE_LOG"
-    echo "migration $f fails on a fresh database — every new server would stop at it" >&2
-    exit 1
-  fi
-done
-rm -f "$MIGRATE_LOG"
+# Schema from scratch, built the way every server builds it (src/_internal/scripts/migrate.ts): the
+# platform's own migrations (src/_internal/db/) first, then the app's (db/), file by file in name
+# order. A migration that fails on a fresh database fails here, rather than on the next new server
+# or at publish.
+DATABASE_URL="$TEST_DATABASE_URL" npx tsx src/_internal/scripts/migrate.ts
 
 # Then schema.ts is pushed over it (with the platform tables — the config `db:deploy` uses). Built
 # from the migrations, the database should already match, so the push must find nothing to do:
@@ -99,8 +90,7 @@ rm -f "$MIGRATE_LOG"
 # nothing: its output is what is checked. And some of what it prints is not a difference at all —
 # it re-sets an array column's `default([])` on every run — so it runs twice: a statement the
 # second push repeats never converges and is ignored; one only the first push needed is real.
-PUSH_CONFIG=src/db/drizzle.config.ts
-[ -f src/_internal/db/drizzle.config.ts ] && PUSH_CONFIG=src/_internal/db/drizzle.config.ts
+PUSH_CONFIG=src/_internal/db/drizzle.config.ts
 PUSH_LOG="$(mktemp)"
 PUSH_AGAIN_LOG="$(mktemp)"
 DRIFT="$(mktemp)"
