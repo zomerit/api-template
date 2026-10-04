@@ -19,6 +19,17 @@
     "notification_deliveries": {
       "class": "system",
       "parent": "notification_devices"
+    },
+    "access_roles": {
+      "class": "reference"
+    },
+    "access_statements": {
+      "class": "reference"
+    },
+    "access_role_members": {
+      "class": "content",
+      "parent": "access_roles",
+      "sensitive": ["member_id"]
     }
   }
 }

@@ -1,0 +1,10 @@
+{
+  "$schema": "./_internal/features/access/access.schema.json",
+  "resources": {},
+  "permissions": {},
+  "roles": {
+    "admin": { "name": "Admin" },
+    "user": { "name": "User" }
+  },
+  "defaultRole": "user"
+}
