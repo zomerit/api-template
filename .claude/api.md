@@ -130,6 +130,64 @@ set up (the Build server, a local checkout) it logs what it would have sent and 
 `{ sent: 0 }`, so the same code runs unchanged. Never add a push SDK (Firebase, OneSignal),
 VAPID keys, or a device table of your own — the plugin owns `notification_devices`.
 
+## Integrations — the Integrations plugin (RFC 0111)
+
+To use a company's other systems (Slack, Stripe, Google Calendar/Drive/Sheets, Notion, Airtable,
+Dropbox, Telegram, WhatsApp Business) use **`_internal/features/integrations`** — never anything else:
+
+- **`integrations.request(key, { method, path, query?, headers?, body? })`** calls the provider's real API
+  as the account the owner connected on the Integrations page, and returns the provider's own
+  `{ status, headers, body }`. Paths are the provider's; the integration's guide in the docs
+  (`integrations/<key>`) lists what is reachable — anything else is refused.
+- **`integrations.isConnected(key)`** before you rely on one; when it is false, tell the user to connect
+  it on the Integrations page instead of failing or asking for a key.
+- **`integrations.on(key, eventType, handler)`** receives the provider's events (a Slack mention, a Stripe
+  `invoice.paid`, a Telegram message); the route Sapilon calls is already mounted. Register handlers at
+  startup, and make them idempotent — `event.id` is stable across retries.
+- A provider error is a normal return (`status >= 400`); a gateway failure throws `IntegrationError` with a
+  `code` (`integration_not_connected`, `integration_expired`, `integration_request_not_allowed`, `rate_limited`).
+
+Rules: never put a provider token or API key in `.env`, never ask the user to paste one in chat, never add
+a provider SDK for these systems, never call their APIs with `fetch` yourself. The plugin reads its
+credentials (`SAPILON_KEY`) from the environment; where there are none (a fresh checkout) it throws
+`integrations_unavailable` and `isConnected` answers false, so the same code runs unchanged once connected.
+
+## Authorization — the access plugin (RFC 0112)
+
+Who may do what is **`_internal/features/access`** — never an `is_admin` column, a `role` string on
+`accounts`, or a role check on `session.roles` in a handler. The model is roles, an allow/deny
+statement per action on a resource, and one rule: **nothing is allowed unless something allows it,
+and any matching deny wins.**
+
+- **Declare the vocabulary in `src/access.json`** — `resources` (the things, each with the actions
+  that make sense for it), `permissions` (named bundles for a checklist), `roles` and `defaultRole`.
+  Add a resource or action when you build the feature that needs it; the file is validated at boot and
+  an invalid one stops the api, naming the line. Never edit `roles` to give a person access — that is
+  data (the Roles section of the Authentication page, or the app's own Access screen).
+- **Guard routes with `x-access`** in the feature's `openapi.yaml`; `{param}`s in the resource are
+  filled from the path, and an unauthorised caller gets a 403. Use it instead of `x-roles`:
+
+  ```yaml
+  /reports/{id}:
+    patch:
+      security: [{ bearerAuth: [] }]
+      x-access: { action: edit, resource: 'report/{id}' }
+  ```
+
+- **Inside handlers**: ``requireAccess(req, 'approve', `invoice/${id}`)`` throws the same 403;
+  `can(req, …)` is a boolean; `allowedIds(req, 'view', 'report')` returns `'all'`, `'none'`, ids, or
+  `{ allExcept }` — put it in the list query's `where`.
+- **Ownership is a query, not a statement**: "my own reports" is `where owner_id = me`, combined with
+  `OR id IN allowed` when the policy may add more. The plugin never stores owners.
+- The first account to sign in becomes `admin`; later ones join `defaultRole`. Tell the user who the
+  admin is; never seed an admin by hand or hard-code an email.
+- The session's `roles` is a convenience copy for the web. Decisions read the database, so removing a
+  role takes effect within seconds, without signing out.
+- An app that needs its own admin screen mounts `AccessEditor` (see web conventions) fed by the
+  plugin's admin api (`/access/*`); do not build a second role table.
+- Tests: guard a route with `x-access`, then assert 401 without a session, 403 for a plain user and
+  200 for `admin`; sign in as a role with `POST /api/auth/test` and `roleKey`.
+
 ## Testing
 
 Tests are keyed to features **by path** (RFC 0039): the Tests page maps each file to a feature and a layer from where it lives, so a test anywhere else counts toward nothing.
