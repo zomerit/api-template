@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.98",
+  "released": "2026-10-04",
+  "impact": "internal",
+  "title": "Improved guidance for external service keys",
+  "summary": "The template now includes clearer internal instructions for developers on how to securely connect apps to external services not covered by built-in integrations.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Developers now have clearer rules for safely storing third-party service credentials."
+    }
+  ],
+  "breaking": []
+}
