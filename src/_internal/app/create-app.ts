@@ -42,6 +42,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
       const { db } = await import('@/app') // Dynamic import to make sure config is initialized before using db
       await db.execute('select 1')
       logger.info('Database connection established!')
+      // Access plugin (RFC 0112): load access.json and reconcile declared roles. No file → inert.
+      const { bootAccess } = await import('@internal/features/access')
+      await bootAccess()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       if (message.includes('ECONNREFUSED') || message.includes('connect ECONNREFUSED')) {
@@ -176,6 +179,11 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   }
 
   await options.registerApiRoutes?.(apiRouter)
+
+  // Integrations plugin (RFC 0111 §8): where Sapilon forwards verified provider events. Signed with
+  // the Sapilon key; answers 404 where the environment has none (Sapilon's own api, a bare checkout).
+  const { registerIntegrationEventsRoute } = await import('@internal/features/integrations/events')
+  registerIntegrationEventsRoute(apiRouter)
 
   // ───────────────────────────────────────────────
   // 6️⃣ Validation — before routes

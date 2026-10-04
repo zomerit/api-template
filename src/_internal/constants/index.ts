@@ -42,6 +42,8 @@ export const SSM_PARAM_FILES_ALLOWED_CONTENT_TYPES = 'files-allowed-content-type
 // by `setup-ssm-parameter-store` and never replaced: a new key strands every device's subscription.
 export const SSM_PARAM_VAPID_PUBLIC_KEY = 'vapid-public-key'
 export const SSM_PARAM_VAPID_PRIVATE_KEY = 'vapid-private-key'
+// RFC 0111 §7.1 — the Sapilon key the app calls Sapilon's gateways with (AI, integrations). Written at publish.
+export const SSM_PARAM_SAPILON_KEY = 'sapilon-key'
 
 /** Permissive-with-blocklist (RFC 0073 §6): everything except executables. */
 export const FILES_DEFAULT_ALLOWED_CONTENT_TYPES =

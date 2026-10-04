@@ -3,7 +3,7 @@ import { config } from '@/config'
 import { WEB_LOGIN_CALLBACK_PATH } from '@/constants'
 import { CallbackRequest, CallbackResponse, HttpResponse, HttpStatus } from '@/generated'
 import { joinURL } from 'ufo'
-import { createSessionExchangeToken, decodeAuthState, resolveLoginOrigin, sealRefreshToken } from './lib'
+import { createSessionExchangeToken, decodeAuthState, keepRefreshCookie, resolveLoginOrigin } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 export default async (req: CallbackRequest): Promise<CallbackResponse> => {
@@ -26,15 +26,25 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   // short-lived exchange token. Never log the `code` — it is a credential until redeemed.
   try {
     const { session, refreshToken } = await signInWithAuthorizationCode(req.params.code)
-    // This host may not be the app's origin, so the refresh cookie can't be set here — the sealed
-    // refresh token rides in the exchange token and /auth/session sets it (RFC 0103 §5.2).
-    const sealedRefresh = refreshToken && config.auth.refreshTtlSeconds > 0 ? sealRefreshToken(refreshToken) : undefined
-    const sid = createSessionExchangeToken(session, sealedRefresh)
+    const sid = createSessionExchangeToken(session)
     const redirectUrl = `${loginCallbackUrl}?${new URLSearchParams({ sid })}`
+    // RFC 0103 §5.2 — the refresh cookie belongs to the app's origin. This callback is on the home
+    // app's, so a sign-in returning there gets it now; one returning to another app keeps its session
+    // alone, and that app's next sign-in (PKCE) sets it. Never in the URL: a published server's
+    // firewall refuses the 2 KB+ query string, and a URL is logged everywhere it goes.
+    const headers = sameOrigin(origin, config.homePageUrl) ? keepRefreshCookie(refreshToken, req.headers) : undefined
     // The redirect carries the exchange token (`sid`), which buys a bearer token — log the origin only.
     logger.info(`auth/callback: redirecting to ${origin}`)
-    return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl })
+    return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl, headers })
   } catch (error) {
     return new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, logSignInFailure('login callback', error))
+  }
+}
+
+function sameOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin
+  } catch {
+    return false
   }
 }

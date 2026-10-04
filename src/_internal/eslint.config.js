@@ -79,5 +79,7 @@ export default [
         vi: 'readonly',
       },
     },
+    // Mocks and raw wire payloads: `any` is the honest type there.
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
 ]

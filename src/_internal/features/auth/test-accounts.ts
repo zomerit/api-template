@@ -3,6 +3,7 @@ import { config } from '@/config'
 import { ENVIRONMENT_DEVELOPMENT } from '@/constants'
 import { accounts } from '@/db'
 import { HttpResponse, HttpStatus, TestAccountsResponse } from '@/generated'
+import { devAccessInfo } from '@internal/features/access'
 import { desc, isNotNull } from 'drizzle-orm'
 
 /** How many accounts the dev sign-in page lists — the newest; older ones are signed in by email. */
@@ -25,5 +26,11 @@ export default async (): Promise<TestAccountsResponse> => {
     limit: DEV_ACCOUNTS_LIMIT,
   })
 
-  return { accounts: rows.map((row) => ({ ...row, email: row.email ?? '' })) }
+  // Each account's roles and the roles a new test user can join (RFC 0112 §11); empty without the access model.
+  const { roleChoices, rolesByAccount } = await devAccessInfo(rows.map((row) => row.id))
+
+  return {
+    accounts: rows.map((row) => ({ ...row, email: row.email ?? '', roles: rolesByAccount[row.id] ?? [] })),
+    roleChoices,
+  }
 }

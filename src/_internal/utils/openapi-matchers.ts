@@ -16,6 +16,8 @@ export type ApiOperation = {
   security?: Record<string, unknown>[]
   parameters?: ApiParameter[]
   'x-roles'?: string[]
+  /** RFC 0112 — `{ action, resource }`; `{param}` in `resource` is filled from the path. */
+  'x-access'?: { action: string; resource: string }
 }
 
 export type OperationMatch = {

@@ -13,8 +13,9 @@ COPY package*.json ./
 # Copy only the API package.json (workspace)
 COPY api/package.json ./api/
 
-# Install dependencies and clean up dev dependencies
-RUN npm ci --workspace api --only=production --no-audit --no-fund --unsafe-perm
+# Install dependencies and clean up dev dependencies. The root `prepare` (husky) is a dev hook whose
+# tool a production install leaves out, so it is dropped first.
+RUN npm pkg delete scripts.prepare && npm ci --workspace api --only=production --no-audit --no-fund --unsafe-perm
 
 # Copy the source code into the container
 COPY api/dist ./api/dist

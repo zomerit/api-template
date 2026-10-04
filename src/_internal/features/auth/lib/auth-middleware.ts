@@ -1,5 +1,7 @@
 import { logger } from '@/app'
 import { config } from '@/config'
+import { canAccount, isAccessEnabled } from '@internal/features/access'
+import { validateAccessOperations } from '@internal/features/access/lib/validate-operations'
 import { createOperationMatcher } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
@@ -9,8 +11,10 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
   // Matchers are precompiled once; the per-request match is stashed on `req`
   // so the OpenAPI router downstream doesn't have to resolve the path again.
   const findOperation = createOperationMatcher(openapi)
+  // An `x-access` that names a type or action the app never declared is a boot error (RFC 0112 §9).
+  validateAccessOperations(openapi)
 
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     const found = findOperation(req.method, req.path)
     // 1. If not defined in spec, skip
     if (!found) return next()
@@ -58,8 +62,28 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
       }
     }
 
+    // 6. Access check (RFC 0112): `x-access` is decided against the database, never the token.
+    const required = operation['x-access']
+    if (required) {
+      const resource = interpolate(required.resource, found.pathParams)
+      let allowed = false
+      try {
+        allowed = isAccessEnabled() && (await canAccount(session.acc, required.action, resource))
+      } catch (error) {
+        return next(error) // express 4 does not catch a rejected async middleware
+      }
+      if (!allowed) {
+        return res.status(403).json({ error: 'Forbidden', action: required.action, resource })
+      }
+    }
+
     next()
   }
+}
+
+/** Fills `{param}` placeholders from the matched path params; a missing one stays visibly unfilled and so matches nothing. */
+function interpolate(template: string, params: Record<string, unknown>): string {
+  return template.replace(/\{([^}]+)\}/g, (_, name: string) => (name in params ? String(params[name]) : `{${name}}`))
 }
 
 /**

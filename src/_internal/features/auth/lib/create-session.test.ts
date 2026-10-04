@@ -14,16 +14,13 @@ const session = createSession({
 })
 
 describe('session exchange tokens', () => {
-  it('round-trips the session alone', () => {
-    expect(verifySessionExchangeToken(createSessionExchangeToken(session))).toEqual({ session })
+  it('round-trips the session', () => {
+    expect(verifySessionExchangeToken(createSessionExchangeToken(session))).toEqual(session)
   })
 
-  // RFC 0103 §5.2 — the legacy callback carries the sealed refresh token to /auth/session.
-  it('carries a sealed refresh token beside the session, not inside it', () => {
-    expect(verifySessionExchangeToken(createSessionExchangeToken(session, 'sealed'))).toEqual({
-      session,
-      sealedRefresh: 'sealed',
-    })
+  // RFC 0103 §5.2 — it rides in a URL behind a firewall that refuses a query string over 2 KB.
+  it("stays well under the firewall's 2 KB query string limit", () => {
+    expect(new URLSearchParams({ sid: createSessionExchangeToken(session) }).toString().length).toBeLessThan(1024)
   })
 
   it('refuses a forged token', () => {

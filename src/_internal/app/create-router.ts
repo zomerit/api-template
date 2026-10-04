@@ -3,6 +3,7 @@ import { coerceParamValue, createOperationMatcher, type OperationMatch } from '@
 import express, { Request, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
 import { logger } from './logger'
+import { AccessDeniedError } from '@internal/features/access/errors'
 import { reportServerError } from './monitor-reporter'
 
 /**
@@ -69,22 +70,28 @@ export function createRouter(openapi: OpenAPI.Document) {
       if (res.headersSent) return
 
       if (response?.__httpResponse) {
+        // Set headers if provided — a redirect's too (the login callback sets a cookie on one).
+        if (response.headers) {
+          Object.entries(response.headers).forEach(([key, value]) => {
+            res.setHeader(key, String(value))
+          })
+        }
         if (response.redirectUrl) {
           logger.debug(`Redirecting to ${response.redirectUrl}`)
           return res.status(response.status).location(response.redirectUrl).send(response.body)
-        } else {
-          // Set headers if provided
-          if (response.headers) {
-            Object.entries(response.headers).forEach(([key, value]) => {
-              res.setHeader(key, String(value))
-            })
-          }
-          return res.status(response.status).send(response.body)
         }
+        return res.status(response.status).send(response.body)
       } else {
         return res.status(200).json(response)
       }
     } catch (error) {
+      // `requireAccess` inside a handler (RFC 0112) — the same 403 the `x-access` gate answers.
+      if (error instanceof AccessDeniedError) {
+        if (!res.headersSent) {
+          res.status(HttpStatus.FORBIDDEN).json({ error: 'Forbidden', action: error.action, resource: error.resource })
+        }
+        return
+      }
       logger.error('Router error:', error)
       if (!res.headersSent) {
         // pg surfaces the reason as a `code` on the error (or on its `cause` when wrapped).

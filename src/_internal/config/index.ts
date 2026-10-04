@@ -19,6 +19,7 @@ import {
   SSM_PARAM_FILES_PUBLIC_BASE,
   SSM_PARAM_FILES_QUOTA_GB,
   SSM_PARAM_REFRESH_TTL_SECONDS,
+  SSM_PARAM_SAPILON_KEY,
   SSM_PARAM_ADMIN_ACCOUNT_IDS,
   SSM_PARAM_SESSION_TTL_SECONDS,
   SSM_PARAM_TOKEN_SECRET,
@@ -153,6 +154,16 @@ export type ConfigBase = {
     /** Who the push services contact about this sender — the site's https URL, or a mailto:. */
     subject: string
   }
+
+  // RFC 0111 §7.1 — the Sapilon key: how the app authenticates to Sapilon's gateways (integrations,
+  // AI). Env `SAPILON_KEY` (the Build Server), or SSM `sapilon-key` (written at publish). `isConfigured`
+  // is false without it — `integrations.isConnected` then answers false instead of failing.
+  sapilon: {
+    isConfigured: boolean
+    key: string
+    /** Origin of Sapilon's api; the gateways live under `/api/…` on it. */
+    apiUrl: string
+  }
 }
 
 type EnvVars = {
@@ -170,6 +181,8 @@ type EnvVars = {
   VAPID_PUBLIC_KEY?: string
   VAPID_PRIVATE_KEY?: string
   VAPID_SUBJECT?: string
+  SAPILON_KEY?: string
+  SAPILON_API_URL?: string
 } & NodeJS.ProcessEnv
 
 export type BaseConfigContext = {
@@ -288,6 +301,8 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
 
     push: pushConfig(envVars, ssmParams),
 
+    sapilon: sapilonConfig(envVars, ssmParams),
+
     oidc: null,
   }
 
@@ -313,6 +328,13 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     ssmParams,
     prefix,
   }
+}
+
+function sapilonConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['sapilon'] {
+  // `AI_SERVICE_KEY` (RFC 0049's name for the same key) stays readable for one release.
+  const key = envVars.SAPILON_KEY || ssmParams[SSM_PARAM_SAPILON_KEY] || envVars.AI_SERVICE_KEY || ''
+  const apiUrl = (envVars.SAPILON_API_URL || 'https://api.sapilon.com').replace(/\/+$/, '')
+  return { isConfigured: Boolean(key), key, apiUrl }
 }
 
 function pushConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['push'] {

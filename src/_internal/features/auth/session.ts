@@ -1,6 +1,6 @@
 import { logger } from '@/app'
 import { HttpResponse, HttpStatus, SessionRequest, SessionResponse } from '@/generated'
-import { keepRefreshCookie, openRefreshToken, signSessionToken, verifySessionExchangeToken } from './lib'
+import { keepRefreshCookie, signSessionToken, verifySessionExchangeToken } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 export default async (req: SessionRequest): Promise<SessionResponse> => {
@@ -26,13 +26,13 @@ export default async (req: SessionRequest): Promise<SessionResponse> => {
   }
 
   // Legacy: `sid` is a short-lived signed exchange token minted by the login callback —
-  // stateless, so this request may land on any process/container.
-  const exchange = sid ? verifySessionExchangeToken(sid) : null
+  // stateless, so this request may land on any process/container. It sets no refresh cookie:
+  // the callback did, when it was on this origin (RFC 0103 §5.2).
+  const session = sid ? verifySessionExchangeToken(sid) : null
 
-  if (!exchange) {
+  if (!session) {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Session not found')
   }
-  const { session, sealedRefresh } = exchange
 
   // Check if session is expired
   if (new Date().getTime() > session.expiresAt) {
@@ -40,9 +40,5 @@ export default async (req: SessionRequest): Promise<SessionResponse> => {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Session expired')
   }
 
-  const refreshToken = sealedRefresh ? (openRefreshToken(sealedRefresh) ?? undefined) : undefined
-  return new HttpResponse(HttpStatus.OK, {
-    body: { token: signSessionToken(session) },
-    headers: keepRefreshCookie(refreshToken, req.headers),
-  })
+  return { token: signSessionToken(session) }
 }

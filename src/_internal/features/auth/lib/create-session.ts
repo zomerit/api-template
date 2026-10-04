@@ -53,30 +53,26 @@ export function createSession(args: {
  * different processes (Lambda containers, Fargate tasks) — a server-side session
  * store would have to be shared infrastructure, while a signed token needs none.
  *
- * `sealedRefresh` (RFC 0103 §5.2) rides along as the `rtk` claim, so `/auth/session` — on the
- * app's own origin, which the callback may not be — can set the refresh cookie. It is sealed
- * (`sealRefreshToken`), never the provider's token in the clear.
+ * It carries the session and nothing else. It travels in a URL — logged by the firewall, the CDN
+ * and the browser's history — and must stay short: a published server's firewall refuses a query
+ * string over 2 KB, which a refresh token alone exceeds (RFC 0103 §5.2).
  */
-export function createSessionExchangeToken(session: UserSession, sealedRefresh?: string): string {
-  return jwt.sign({ ...session, ...(sealedRefresh && { rtk: sealedRefresh }) }, config.authTokenSecret, {
-    expiresIn: EXCHANGE_TOKEN_TTL,
-  })
+export function createSessionExchangeToken(session: UserSession): string {
+  return jwt.sign({ ...session }, config.authTokenSecret, { expiresIn: EXCHANGE_TOKEN_TTL })
 }
 
-/** Verify an exchange token and return the session it carries (and its sealed refresh token), or null if invalid/expired. */
-export function verifySessionExchangeToken(token: string): { session: UserSession; sealedRefresh?: string } | null {
+/** Verify an exchange token and return the session it carries, or null if invalid/expired. */
+export function verifySessionExchangeToken(token: string): UserSession | null {
   try {
     const {
       iat: _iat,
       exp: _exp,
-      rtk,
       ...session
     } = jwt.verify(token, config.authTokenSecret) as UserSession & {
       iat?: number
       exp?: number
-      rtk?: string
     }
-    return { session: session as UserSession, ...(rtk && { sealedRefresh: rtk }) }
+    return session as UserSession
   } catch {
     return null
   }

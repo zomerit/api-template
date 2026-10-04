@@ -2,6 +2,7 @@ import { logger } from '@/app'
 import { config } from '@/config'
 import { getOrCreateAccount } from '@/features'
 import { UserSession } from '@/generated'
+import { resolveSessionRoles } from '@internal/features/access'
 import { createSession } from './create-session'
 import { decodeToken } from './decode-token'
 
@@ -50,7 +51,8 @@ export async function sessionFromIdToken(idToken: string): Promise<UserSession> 
     email,
     firstName: account.firstName ?? '',
     lastName: account.lastName ?? '',
-    roles: [],
+    // The account's roles from the access plugin (RFC 0112); [] where the app has none.
+    roles: await resolveSessionRoles(account.id),
   })
 }
 
