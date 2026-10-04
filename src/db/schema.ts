@@ -65,16 +65,7 @@ export {
   type PushDevice,
 } from "@internal/features/notifications/schema";
 
-// ─── Access model (RFC 0112 §5.2) ────────────────────────────────────────────
-// Roles, who is in them, and the allow/deny statements — owned by the
-// `_internal/features/access` plugin, re-exported here so drizzle-kit sees them.
-// `src/access.json` declares the app's vocabulary and roles; never add an
-// `is_admin` column or a role table of your own.
-export {
-  accessRoleMembers,
-  accessRoles,
-  accessSource,
-  accessStatements,
-  type AccessRoleRow,
-  type AccessStatementRow,
-} from "@internal/features/access/schema";
+// ─── Platform tables ─────────────────────────────────────────────────────────
+// Newer plugin tables (the access model's, RFC 0112) are not re-exported here: they are created
+// by the platform's own migrations in `src/_internal/db/`, which run before yours. Never write a
+// migration for them or re-export them here — `db:generate` would copy them into `db/`.

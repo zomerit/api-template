@@ -143,9 +143,39 @@ else
   FAILED=1
 fi
 
-# ── done ───────────────────────────────────────────────────────────────────
-
 rm -f "$ROOT/.check-server.log"
+kill "$SERVER_PID" 2>/dev/null || true
+wait "$SERVER_PID" 2>/dev/null || true
+SERVER_PID=""
+
+# ── step 6: api tests on a database built from the migrations ──────────────
+# test:api builds a fresh database from the platform's migrations and db/, checks it matches
+# schema.ts, and runs the contract suite — the only step that applies a migration before a release
+# ships it. It needs a Postgres whose role may CREATE DATABASE: the release passes its own.
+# NODE_ENV=dev, as in a project: the suite signs in through the dev-only test-token route.
+
+bold ""
+bold "━━━ Step 6: API tests on a migrated database (test:api) ━━━━━━━━━━━━━━━━━"
+
+if [[ -z "${SMOKE_DATABASE_URL:-}" ]]; then
+  echo "  skipped — set SMOKE_DATABASE_URL to a Postgres whose role can CREATE DATABASE"
+elif env \
+  DATABASE_URL="$SMOKE_DATABASE_URL" \
+  TEST_PORT=$((PORT + 1)) \
+  NODE_ENV=dev \
+  PROJECT_NAME=template-check \
+  TOKEN_SECRET=test-secret \
+  HOME_PAGE_URL=http://localhost:5173 \
+  HAS_SSM_PARAMS=false \
+  AWS_REGION=us-east-1 \
+  bash scripts/test-api.sh 2>&1; then
+  pass "Migrations build schema.ts and the api tests pass"
+else
+  fail "test:api failed"
+  FAILED=1
+fi
+
+# ── done ───────────────────────────────────────────────────────────────────
 
 bold ""
 if [[ "${FAILED:-0}" == "1" ]]; then
