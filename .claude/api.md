@@ -39,15 +39,17 @@ return { status: HttpStatus.NOT_FOUND, message: 'Task not found' } // ❌
 
 ## Database — Schema and migrations
 
-Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, snapshots, pulled relations): `api/db/`. Config at `api/src/db/drizzle.config.ts`, invoked via `api/scripts/drizzle.sh` — never call `drizzle-kit` directly. The `drizzle.sh` scripts load `.env` automatically; `db:snapshot` needs no database.
+Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, snapshots, pulled relations): `api/db/`. Config at `api/src/db/drizzle.config.ts` (`db:deploy` and `db:studio` use `api/src/_internal/db/drizzle.config.ts`, which adds the platform tables), invoked via `api/scripts/drizzle.sh` — never call `drizzle-kit` directly. The `drizzle.sh` scripts load `.env` automatically; `db:snapshot` needs no database.
 
 | Task                                   | Command               |
 | -------------------------------------- | --------------------- |
 | Generate a migration after `schema.ts` | `npm run db:generate` |
-| Apply pending migrations               | `npm run db:deploy`   |
+| Push `schema.ts` to a local database   | `npm run db:deploy`   |
 | Pull current DB state into schema      | `npm run db:pull`     |
 | Open Drizzle Studio                    | `npm run db:studio`   |
 | Resync the journal and snapshot        | `npm run db:snapshot` |
+
+**You never apply migrations yourself.** They are applied for you — to the project database when your turn finishes, to the Build Server when it starts, to Rehearsal and Live when you publish — the platform's (`api/src/_internal/db/`) first, then `api/db/` by file name. `db:deploy` is not that: it pushes `schema.ts` straight into the database in `.env`, runs no migration file and records nothing, so a migration that only "worked" after a `db:deploy` has not been tested. `npm run test:api` is the test: it builds its database from the migrations alone and fails when they don't build what `schema.ts` declares.
 
 Each migration is an `api/db/NNNN_<name>.sql` file, listed in `api/db/meta/_journal.json`, with a matching `api/db/meta/NNNN_snapshot.json` recording the whole schema after it. `db:generate` writes all three together. The newest snapshot is what the next `db:generate` diffs `schema.ts` against, and what the Database page shows — a migration that reaches the database without its journal entry and snapshot leaves both describing the old schema. Never edit anything under `api/db/meta/` by hand.
 
@@ -60,6 +62,8 @@ Each migration is an `api/db/NNNN_<name>.sql` file, listed in `api/db/meta/_jour
 5. `npm run db:snapshot -- --check` passes, and `npm run db:generate` reports "No schema changes".
 
 `db:snapshot` only rewrites a snapshot that a migration accounts for. When `schema.ts` changed with no migration at all it fails and says so — write the migration; never paper over the gap.
+
+**Platform tables are not yours to migrate.** The tables listed in `src/_internal/db/schema.ts` (the access model's, and future plugin tables) are created by the platform's own migrations in `src/_internal/db/NNNN_*.sql`, which run before yours on every server and are replaced on each platform update. Never write a migration for them, never re-export them from `src/db/schema.ts` (`db:generate` would copy them into `api/db/`), never edit those files. Your migrations may reference platform tables — insert into them, or point a column at their ids.
 
 **Enums:** Postgres enum types are **PascalCase** (`OrgSize`, `TaskStatus`). New enums follow the same casing — `casing: 'snake_case'` applies to column names only, not enums.
 
@@ -193,7 +197,7 @@ and any matching deny wins.**
 Tests are keyed to features **by path** (RFC 0039): the Tests page maps each file to a feature and a layer from where it lives, so a test anywhere else counts toward nothing.
 
 - **unit** — `lib/` logic, at `src/features/<name>/lib/<fn>.test.ts` beside the helper, run by `npm test` (vitest, node). That config excludes contract suites — they need a live api.
-- **api (contract)** — `src/features/<name>/tests/<case>.test.ts`, run by `npm run test:api` (`scripts/test-api.sh`): a fresh `test_*` database, the schema built from scratch, `scripts/seed-test.ts`, a live api, all torn down afterwards.
+- **api (contract)** — `src/features/<name>/tests/<case>.test.ts`, run by `npm run test:api` (`scripts/test-api.sh`): a fresh `test_*` database built from the migrations (platform, then `api/db/`) and checked against `schema.ts`, `scripts/seed-test.ts`, a live api, all torn down afterwards. A failure naming a migration, or saying the migrations don't build `schema.ts`, is a migration to fix — not a test.
 
 **A contract test tests the contract.** For each operation in the feature's `openapi.yaml`: status codes, response shape, **authorization** (another account's resources must 404/403) and input validation. Call the live api with `fetch` against `process.env.TEST_BASE_URL`, paths including the `/api` prefix — never import handlers directly. **Never give `TEST_BASE_URL` a fallback** (`?? 'http://localhost:3400'`): throw when it is unset (Don't guess).
 
