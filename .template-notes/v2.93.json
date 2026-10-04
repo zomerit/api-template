@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.93",
+  "released": "2026-10-04",
+  "impact": "internal",
+  "title": "Stronger migration safety checks",
+  "summary": "The API test suite now builds its database the same way real servers do, catching broken migrations before they reach any environment.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "API tests now catch migration errors before they reach any server"
+    },
+    {
+      "kind": "improvement",
+      "text": "Platform tables are now managed separately, reducing risk of accidental overwrites"
+    },
+    {
+      "kind": "fix",
+      "text": "Schema mismatches between migrations and code are now detected automatically"
+    }
+  ],
+  "breaking": []
+}
