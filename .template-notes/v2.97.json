@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.97",
+  "released": "2026-10-04",
+  "impact": "visible",
+  "title": "App Secrets Management Added",
+  "summary": "Apps can now securely store and use private API keys and credentials through a new Secrets page, delivered per environment without touching code or config files.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "New Secrets page lets owners store private API keys per environment"
+    },
+    {
+      "kind": "feature",
+      "text": "Secrets are delivered securely to the app at runtime, not in code"
+    },
+    {
+      "kind": "improvement",
+      "text": "Platform prevents secrets from accidentally overwriting built-in variables"
+    }
+  ],
+  "breaking": []
+}
