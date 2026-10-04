@@ -1,6 +1,6 @@
--- RFC 0112 — the access model's tables. The api template ships this verbatim as db/0005_access.sql
--- (publish applies a project's db/*.sql files by filename); the plugin's tests build their scratch
--- database from this copy.
+-- RFC 0112 — the access model's tables. Platform track: Sapilon's runners apply this before the
+-- app's own api/db/ migrations and journal it as platform/0000_access.sql. Never edit it once
+-- released; add the next number instead. The plugin's tests build their scratch database from it.
 CREATE TYPE "public"."AccessSource" AS ENUM('declared', 'app');--> statement-breakpoint
 CREATE TABLE "access_roles" (
 	"id" uuid PRIMARY KEY DEFAULT gen_uuid_v7() NOT NULL,

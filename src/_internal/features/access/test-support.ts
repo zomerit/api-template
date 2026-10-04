@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
-// A scratch Postgres database built from migration.sql, for the plugin's DB-backed tests. The
+// A scratch Postgres database built from the platform migration (db/0000_access.sql), for the plugin's DB-backed tests. The
 // server is the one DATABASE_URL names; without one reachable the suites skip.
 const adminUrl = process.env.DATABASE_URL
 
@@ -41,7 +41,9 @@ export async function createScratchDatabase(): Promise<{
   await pool.query(
     `create table accounts (id uuid primary key default gen_random_uuid(), email varchar, first_name varchar, last_name varchar)`
   )
-  for (const statement of readFileSync(join(__dirname, 'migration.sql'), 'utf8').split('--> statement-breakpoint')) {
+  for (const statement of readFileSync(join(__dirname, '../../db/0000_access.sql'), 'utf8').split(
+    '--> statement-breakpoint'
+  )) {
     await pool.query(statement)
   }
   return {

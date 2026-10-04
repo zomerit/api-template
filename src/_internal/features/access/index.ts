@@ -46,7 +46,7 @@ export async function bootAccess(): Promise<void> {
       (error as { cause?: { code?: string } }).cause?.code
     if (code === '42P01') {
       throw new Error(
-        'src/access.json is present but the access tables are missing — apply the database migration (db:deploy) and restart.',
+        'src/access.json is present but the access tables are missing — the platform migrations (src/_internal/db/) have not been applied to this database yet. Publishing applies them; locally, run `npm run db:deploy` and restart.',
         {
           cause: error,
         }

@@ -1,8 +1,13 @@
 import { config } from '@/config'
-import * as schema from '@/db/schema'
+import * as appSchema from '@/db/schema'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
+import * as platformSchema from '../db/schema'
 import { logger } from './logger'
+
+// The app's tables plus the platform track's (`_internal/db/schema.ts`), which the app's schema
+// does not re-export.
+const schema = { ...appSchema, ...platformSchema }
 
 export type Db = NodePgDatabase<typeof schema>
 
