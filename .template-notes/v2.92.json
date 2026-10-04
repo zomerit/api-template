@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "version": "v2.92",
+  "released": "2026-10-04",
+  "impact": "breaking",
+  "title": "Roles and Permissions Access Model",
+  "summary": "A new access control system lets you define roles and permissions in one place, controlling who can do what across your app.",
+  "highlights": [
+    {
+      "kind": "breaking",
+      "text": "Roles and permissions now come from the access model; hand-built admin flags should move to it."
+    },
+    {
+      "kind": "feature",
+      "text": "New access model lets you define roles, permissions, and rules in one place."
+    },
+    {
+      "kind": "feature",
+      "text": "App can now connect to external services like Slack, Stripe, and Google."
+    },
+    {
+      "kind": "breaking",
+      "text": "Roles and permissions now come from the access model; hand-built admin flags should move to it."
+    }
+  ],
+  "breaking": [
+    "Roles and permissions now come from the access model; hand-built admin flags should move to it.",
+    "Roles and permissions now come from the access model; hand-built admin flags should move to it."
+  ],
+  "migrations": [
+    {
+      "id": "access-model",
+      "note": "Roles and permissions now come from the access model; hand-built admin flags should move to it.",
+      "guide": "The platform now ships an **access model** (RFC 0112): roles, allow/deny statements per action on a\nresource, enforced by the api. The session's `roles` used to be `[]` for everyone, so apps built their\nown admin flag — an `is_admin` / `role` / `isStaff` column on `accounts`, a hard-coded admin email, a\n`ROLE` constant checked in handlers and pages. Convert that to the plugin. **Nothing in `src/_internal/`\nneeds editing — it is replaced wholesale on update.**\n\n## 1. Find the hand-rolled authorization\n\nSearch the project's own code (not `src/_internal/`) for: a column named `is_admin`, `isAdmin`, `role`,\n`roles`, `is_staff` or `permissions` on `accounts` (or a table beside it) in `src/db/schema.ts`; checks\nsuch as `account.isAdmin`, `user.role === 'admin'`, `session.roles.includes(...)`; hard-coded admin\nemails; `x-roles` in any `openapi.yaml` other than the platform's own; and, in the web app, any\n`isAdmin` / `role` prop or condition that decides what is shown.\n\nIf there is none, you are done — the plugin works without it (the first account to sign in becomes\n`admin`, everyone else is a `user`).\n\n## 2. Declare what the app protects\n\nOpen `src/access.json` (the platform adds it with only `admin` and `user`). For each area or kind of\nrecord the old checks protected, add a **resource** with the actions that make sense for it, and, for\neach bundle a person would tick in a checklist, a **permission**:\n\n```json\n{\n  \"resources\": {\n    \"report\": { \"label\": \"Reports\", \"actions\": [\"view\", \"edit\", \"delete\"], \"records\": true },\n    \"admin-panel\": { \"label\": \"Admin panel\", \"actions\": [\"view\", \"edit\"] }\n  },\n  \"permissions\": {\n    \"admin-panel\": { \"label\": \"Admin panel\", \"grants\": [{ \"action\": \"*\", \"resource\": \"admin-panel/*\" }] }\n  }\n}\n```\n\nKeys are lowercase kebab-case. If the old code had more than \"admin\" and \"everyone\" (for example an\n`editor` or `viewer` value), add a role for each in `roles` (`\"editor\": { \"name\": \"Editor\", \"allow\": [{ \"action\": \"edit\", \"resource\": \"*\" }] }`)\nand set `defaultRole` to the role new people used to get.\n\n## 3. Move the people with a one-off data migration\n\nWrite a migration (`db/NNNN_<name>.sql`, never editing an applied one) that adds every account the old\nflag marked as admin to the built-in admin role, and every other old role's accounts to the matching new\nrole:\n\n```sql\nINSERT INTO access_role_members (role_id, member_type, member_id)\nSELECT r.id, 'account', a.id\nFROM accounts a JOIN access_roles r ON r.key = 'admin'\nWHERE a.is_admin = true\nON CONFLICT DO NOTHING;\n```\n\nThe `access_roles` rows exist once the api has booted with the new `access.json`. If the app already has\nreal accounts but no `admin` member after the migration, the first of them to sign in would become the\nadmin — make sure the right people are in the migration.\n\n## 4. Replace the checks\n\n- Routes: replace `x-roles` (and handler-level checks) with `x-access: { action, resource }` in the\n  feature's `openapi.yaml`, e.g. `x-access: { action: edit, resource: 'report/{id}' }`.\n- Handlers: ``await requireAccess(req, 'approve', `invoice/${id}`)`` or `can(req, …)` from\n  `@internal/features/access`; list endpoints use `allowedIds(req, 'view', 'report')` in the `where`.\n  \"Their own records\" stays a `where owner_id = me`.\n- Web: hide what the api would refuse with `useAccess().can(...)` or `<Can>` from `@internal/components`\n  — never `session.roles`, never a stored flag. If the app had an admin screen for managing users'\n  roles, replace it with `AccessEditor` (`mode=\"app\"`) fed by `accessApi` from `@internal/lib`.\n\n## 5. Delete the old column last\n\nAfter the data migration has run and every check uses the plugin, drop the old column in its own\nmigration, remove it from `src/db/schema.ts`, and delete anything that wrote it. Run the tests — a\nroute that lost its guard must fail with 403 for a plain user, so add or update that test."
+    }
+  ]
+}
