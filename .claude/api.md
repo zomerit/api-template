@@ -155,6 +155,22 @@ Rules: never put a provider token or API key in `.env`, never ask the user to pa
 a provider SDK for these systems, never call their APIs with `fetch` yourself. The plugin reads its
 credentials (`SAPILON_KEY`) from the environment; where there are none (a fresh checkout) it throws
 `integrations_unavailable` and `isConnected` answers false, so the same code runs unchanged once connected.
+For a system that is **not** in this catalog, use Secrets (next section).
+
+## Secrets — keys for systems outside the catalog (RFC 0114)
+
+A key for any other system (a weather API, a payment gateway nobody catalogued) is read with
+**`_internal/features/secrets`**:
+
+- **`secrets.get('NAME')`** returns the value for the running server, or throws `SecretMissingError`.
+- **`secrets.has('NAME')`** before you rely on one, when the feature can degrade gracefully.
+
+Rules: never ask the user for a key in chat, never write one to `.env`, code, tests or fixtures, and never put
+one in the web app (`VITE_` names are refused: they are published to every visitor). When a name isn't listed
+in the Secrets block of your context, **write the code against `secrets.get`, then tell the user to add that name
+on the Secrets page** (it opens with the name filled in). In tests, set values with
+`setSecretsForTests({ NAME: 'x' })`. Names are `UPPER_SNAKE_CASE`. Locally outside the Build Server,
+`process.env.NAME` from the gitignored `.env` is the fallback, so a developer can run the app by hand.
 
 ## Authorization — the access plugin (RFC 0112)
 
