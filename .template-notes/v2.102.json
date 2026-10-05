@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.102",
+  "released": "2026-10-05",
+  "impact": "internal",
+  "title": "Smarter Sign-In Return Routing",
+  "summary": "After signing in, users are now returned to the exact page within an app they started from, rather than just the app's home address.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Users land back on the correct page after signing in, not just the app home."
+    }
+  ],
+  "breaking": []
+}
