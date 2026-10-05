@@ -53,7 +53,9 @@ describe('resolveLoginReturn (RFC 0117 §7)', () => {
   it.each(['//evil.example.com/', '/a/b/', '/../', '/%2Fevil/', '/studio', '/Studio/', '/studio//', '/a.b/'])(
     'drops the unsafe path %s and keeps the trusted origin',
     (path) => {
-      expect(resolveLoginReturn(`https://web.acme.sapilon.com${path}`, home, allowed)).toBe('https://web.acme.sapilon.com')
+      expect(resolveLoginReturn(`https://web.acme.sapilon.com${path}`, home, allowed)).toBe(
+        'https://web.acme.sapilon.com'
+      )
     }
   )
 
@@ -67,7 +69,9 @@ describe('resolveLoginReturn (RFC 0117 §7)', () => {
   })
 
   it('keeps the old name, which answers the origin alone', () => {
-    expect(resolveLoginOrigin('https://web.acme.sapilon.com/studio/', home, allowed)).toBe('https://web.acme.sapilon.com')
+    expect(resolveLoginOrigin('https://web.acme.sapilon.com/studio/', home, allowed)).toBe(
+      'https://web.acme.sapilon.com'
+    )
     expect(resolveLoginOrigin('https://evil.example.com/studio/', home, allowed)).toBe(home)
   })
 })
