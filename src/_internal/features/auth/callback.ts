@@ -3,14 +3,15 @@ import { config } from '@/config'
 import { WEB_LOGIN_CALLBACK_PATH } from '@/constants'
 import { CallbackRequest, CallbackResponse, HttpResponse, HttpStatus } from '@/generated'
 import { joinURL } from 'ufo'
-import { createSessionExchangeToken, decodeAuthState, keepRefreshCookie, resolveLoginOrigin } from './lib'
+import { createSessionExchangeToken, decodeAuthState, keepRefreshCookie, resolveLoginReturn } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   // Route back to the app that started login (carried in `state`), falling back to
-  // homePageUrl. Guards against open redirects — see resolveLoginOrigin.
+  // homePageUrl. Guards against open redirects — see resolveLoginReturn. On one web address
+  // (RFC 0117) the return carries the app's path, so the sign-in lands back in the app it started from.
   const { back, pkce } = decodeAuthState(req.params.state)
-  const origin = resolveLoginOrigin(back, config.homePageUrl, config.corsAllowedOrigins)
+  const origin = resolveLoginReturn(back, config.homePageUrl, config.corsAllowedOrigins)
   const loginCallbackUrl = joinURL(origin, WEB_LOGIN_CALLBACK_PATH)
 
   if (pkce) {

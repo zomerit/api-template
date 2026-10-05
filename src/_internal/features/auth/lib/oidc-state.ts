@@ -40,20 +40,27 @@ export function isValidCodeChallenge(challenge: string): boolean {
 }
 
 /**
- * Resolve the origin to redirect to after login, guarding against open redirects.
+ * Resolve where to send the browser after login, guarding against open redirects.
  *
- * Returns `back`'s origin only when it is trusted — it matches the home page origin,
- * is listed in the CORS allow-list, or is a localhost dev origin. Otherwise falls
- * back to `homePageUrl`.
+ * `back` is trusted only when its origin matches the home page origin, is listed in the CORS
+ * allow-list, or is a localhost dev origin; otherwise this falls back to `homePageUrl`.
+ *
+ * RFC 0117 §7 — on one web address each app lives on a path, so `back` may carry it
+ * (`https://web.x.com/studio/`). The origin is checked exactly as before; the path is kept only when it
+ * is a single safe segment (`/studio/`) or `/`. Anything else returns the origin alone, so a crafted
+ * `back` can never choose where on a trusted origin the browser lands. A `back` with no path behaves
+ * as it always did and returns the bare origin.
  */
-export function resolveLoginOrigin(back: string | undefined, homePageUrl: string, corsAllowedOrigins?: string): string {
+export function resolveLoginReturn(back: string | undefined, homePageUrl: string, corsAllowedOrigins?: string): string {
   if (!back) return homePageUrl
   let origin: string
   let hostname: string
+  let pathname: string
   try {
     const url = new URL(back)
     origin = url.origin
     hostname = url.hostname
+    pathname = url.pathname
   } catch {
     return homePageUrl
   }
@@ -70,5 +77,19 @@ export function resolveLoginOrigin(back: string | undefined, homePageUrl: string
   }
 
   const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1'
-  return allowed.has(origin) || isLocalhost ? origin : homePageUrl
+  if (!allowed.has(origin) && !isLocalhost) return homePageUrl
+  return SAFE_MOUNT.test(pathname) ? `${origin}${pathname}` : origin
+}
+
+/** A single lowercase segment between slashes — an app's mount (`/studio/`). */
+const SAFE_MOUNT = /^\/[a-z0-9-]+\/$/
+
+/** The same, reduced to the origin: what {@link resolveLoginReturn} returned before RFC 0117. */
+export function resolveLoginOrigin(back: string | undefined, homePageUrl: string, corsAllowedOrigins?: string): string {
+  const resolved = resolveLoginReturn(back, homePageUrl, corsAllowedOrigins)
+  try {
+    return new URL(resolved).origin
+  } catch {
+    return resolved
+  }
 }

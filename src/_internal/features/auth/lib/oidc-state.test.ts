@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { decodeAuthState, encodeAuthState, isValidCodeChallenge } from './oidc-state'
+import {
+  decodeAuthState,
+  encodeAuthState,
+  isValidCodeChallenge,
+  resolveLoginOrigin,
+  resolveLoginReturn,
+} from './oidc-state'
 
 describe('OIDC state', () => {
   it('round-trips the return origin and the PKCE mark', () => {
@@ -22,5 +28,46 @@ describe('OIDC state', () => {
     expect(isValidCodeChallenge('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM')).toBe(true)
     expect(isValidCodeChallenge('too-short')).toBe(false)
     expect(isValidCodeChallenge(`${'a'.repeat(42)}/`)).toBe(false)
+  })
+})
+
+describe('resolveLoginReturn (RFC 0117 §7)', () => {
+  const home = 'https://web.acme.sapilon.com'
+  const allowed = 'https://web.acme.sapilon.com,https://app.example.com'
+
+  it('keeps an app’s path on a trusted origin', () => {
+    expect(resolveLoginReturn('https://web.acme.sapilon.com/studio/', home, allowed)).toBe(
+      'https://web.acme.sapilon.com/studio/'
+    )
+    expect(resolveLoginReturn('https://app.example.com/back-office/', home, allowed)).toBe(
+      'https://app.example.com/back-office/'
+    )
+  })
+
+  it('behaves as before for a back without a path, or with the root', () => {
+    expect(resolveLoginReturn('https://app.example.com', home, allowed)).toBe('https://app.example.com')
+    expect(resolveLoginReturn('https://app.example.com/', home, allowed)).toBe('https://app.example.com')
+    expect(resolveLoginReturn(undefined, home, allowed)).toBe(home)
+  })
+
+  it.each(['//evil.example.com/', '/a/b/', '/../', '/%2Fevil/', '/studio', '/Studio/', '/studio//', '/a.b/'])(
+    'drops the unsafe path %s and keeps the trusted origin',
+    (path) => {
+      expect(resolveLoginReturn(`https://web.acme.sapilon.com${path}`, home, allowed)).toBe('https://web.acme.sapilon.com')
+    }
+  )
+
+  it('sends an untrusted origin home, whatever its path', () => {
+    expect(resolveLoginReturn('https://evil.example.com/studio/', home, allowed)).toBe(home)
+    expect(resolveLoginReturn('not a url', home, allowed)).toBe(home)
+  })
+
+  it('trusts a localhost dev origin with a path', () => {
+    expect(resolveLoginReturn('http://localhost:5175/studio/', home, allowed)).toBe('http://localhost:5175/studio/')
+  })
+
+  it('keeps the old name, which answers the origin alone', () => {
+    expect(resolveLoginOrigin('https://web.acme.sapilon.com/studio/', home, allowed)).toBe('https://web.acme.sapilon.com')
+    expect(resolveLoginOrigin('https://evil.example.com/studio/', home, allowed)).toBe(home)
   })
 })
