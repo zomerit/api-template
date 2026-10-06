@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.103",
+  "released": "2026-10-06",
+  "impact": "internal",
+  "title": "AI Service Default Address Updated",
+  "summary": "The default address used to connect to the Sapilon AI service has been updated to point to the correct web endpoint.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "AI service now connects to the correct default address out of the box"
+    }
+  ],
+  "breaking": []
+}
