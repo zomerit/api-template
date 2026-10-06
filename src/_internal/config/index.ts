@@ -165,7 +165,7 @@ export type ConfigBase = {
   sapilon: {
     isConfigured: boolean
     key: string
-    /** Origin of Sapilon's api; the gateways live under `/api/…` on it. */
+    /** Origin of Sapilon's api; the gateways live under `/api/…` on it. Defaults to the app's address (RFC 0117). */
     apiUrl: string
   }
 }
@@ -338,7 +338,7 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
 function sapilonConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['sapilon'] {
   // `AI_SERVICE_KEY` (RFC 0049's name for the same key) stays readable for one release.
   const key = envVars.SAPILON_KEY || ssmParams[SSM_PARAM_SAPILON_KEY] || envVars.AI_SERVICE_KEY || ''
-  const apiUrl = (envVars.SAPILON_API_URL || 'https://api.sapilon.com').replace(/\/+$/, '')
+  const apiUrl = (envVars.SAPILON_API_URL || 'https://web.sapilon.com').replace(/\/+$/, '')
   return { isConfigured: Boolean(key), key, apiUrl }
 }
 
