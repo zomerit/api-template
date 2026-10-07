@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.104",
+  "released": "2026-10-07",
+  "impact": "internal",
+  "title": "Cleaner Logs in Production",
+  "summary": "Log output is now kept plain and readable when running in cloud or automated environments, with no stray visual formatting cluttering the logs.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Logs in cloud environments no longer contain unwanted color or formatting characters."
+    }
+  ],
+  "breaking": []
+}
