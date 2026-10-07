@@ -4,7 +4,7 @@ import http from 'http'
 import { createApp } from './create-app'
 import { getBuildInfo } from './get-build-info'
 import { logMemory } from './log-memory'
-import { logger } from './logger'
+import { isInteractive, logger } from './logger'
 import { listenReclaimingPort } from './reclaim-port'
 
 export async function startServer() {
@@ -16,7 +16,8 @@ export async function startServer() {
     const { version } = getBuildInfo()
     logger.info(`Server [${version}] started on http://127.0.0.1:${config.port}`)
 
-    console.debug(figlet)
+    // The banner is ANSI-colored art: only worth printing to a terminal
+    if (isInteractive) console.debug(figlet)
 
     logMemory()
   })

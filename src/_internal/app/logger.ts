@@ -4,7 +4,10 @@ import winston from 'winston'
 
 dotenv.config()
 
-const isInteractive = process.stdout.isTTY
+/** Console mode: stdout is a terminal. Anywhere else (CloudWatch, a pipe, a file) logs stay plain text. */
+export const isInteractive = Boolean(process.stdout.isTTY)
+// Tools the api spawns (vitest, npm, infra) inherit this, so their output stays uncolored too.
+if (!isInteractive && !process.env.FORCE_COLOR) process.env.NO_COLOR ??= '1'
 const isDev = process.env.NODE_ENV === ENVIRONMENT_DEVELOPMENT
 const logLevel = isDev ? 'debug' : 'info'
 
