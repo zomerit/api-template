@@ -2,7 +2,7 @@ import { logger } from '@/app'
 import { config } from '@/config'
 import { UserSession } from '@/generated'
 import * as jwt from 'jsonwebtoken'
-import { v4 as uuidv4 } from 'uuid'
+import { randomUUID } from 'node:crypto'
 
 /**
  * How long the login-callback exchange token (the `sid` query param) stays valid.
@@ -24,7 +24,7 @@ export function createSession(args: {
   roles: string[]
 }): UserSession {
   const { acc, sub, email, firstName, lastName, expiresIn = config.auth.sessionTtlSeconds, roles } = args
-  const sid = uuidv4()
+  const sid = randomUUID()
   const now = new Date()
   const expiresAt = new Date(now.getTime() + expiresIn * 1000)
 

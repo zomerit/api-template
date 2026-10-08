@@ -11,8 +11,6 @@ if (!isInteractive && !process.env.FORCE_COLOR) process.env.NO_COLOR ??= '1'
 const isDev = process.env.NODE_ENV === ENVIRONMENT_DEVELOPMENT
 const logLevel = isDev ? 'debug' : 'info'
 
-console.warn(`Init logger with logLevel: ${logLevel}`)
-
 export const logger = winston.createLogger({
   level: logLevel,
   format: winston.format.combine(
