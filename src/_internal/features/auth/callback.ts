@@ -18,7 +18,7 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   // nobody invited) — hand the reason to the app, which shows it, instead of failing validation here.
   const code = req.params.code
   if (!code) {
-    const error = req.params.error || 'sign_in_failed'
+    const error = (req.params.error || 'sign_in_failed').slice(0, 64)
     logger.info(`auth/callback: the provider refused the sign-in (${error}), returning to ${origin}`)
     const params = new URLSearchParams({ error })
     if (req.params.error_description) params.set('error_description', req.params.error_description.slice(0, 300))
