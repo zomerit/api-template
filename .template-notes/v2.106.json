@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.106",
+  "released": "2026-10-09",
+  "impact": "internal",
+  "title": "Internal tooling and test updates",
+  "summary": "This update improves internal code quality checks and adds automated tests for the sign-in flow, with no changes to app behaviour.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Better handling of refused sign-ins, including invite-only errors, now covered by automated tests"
+    }
+  ],
+  "breaking": []
+}
