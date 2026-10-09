@@ -10,23 +10,34 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   // Route back to the app that started login (carried in `state`), falling back to
   // homePageUrl. Guards against open redirects — see resolveLoginReturn. On one web address
   // (RFC 0117) the return carries the app's path, so the sign-in lands back in the app it started from.
-  const { back, pkce } = decodeAuthState(req.params.state)
+  const { back, pkce } = decodeAuthState(req.params.state ?? '')
   const origin = resolveLoginReturn(back, config.homePageUrl, config.corsAllowedOrigins)
   const loginCallbackUrl = joinURL(origin, WEB_LOGIN_CALLBACK_PATH)
+
+  // The provider turned the sign-in away (RFC 0121 §9: an invite-only app refusing a Google account
+  // nobody invited) — hand the reason to the app, which shows it, instead of failing validation here.
+  const code = req.params.code
+  if (!code) {
+    const error = req.params.error || 'sign_in_failed'
+    logger.info(`auth/callback: the provider refused the sign-in (${error}), returning to ${origin}`)
+    const params = new URLSearchParams({ error })
+    if (req.params.error_description) params.set('error_description', req.params.error_description.slice(0, 300))
+    return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl: `${loginCallbackUrl}?${params}` })
+  }
 
   if (pkce) {
     // PKCE: only the browser that started this login holds the code verifier, so it redeems the
     // code itself (POST /auth/session) after checking `state` against the one it stored. The code
     // is useless to anyone without that verifier.
     logger.info(`auth/callback: handing the authorization code back to ${origin}`)
-    const params = new URLSearchParams({ code: req.params.code, state: req.params.state })
+    const params = new URLSearchParams({ code, state: req.params.state ?? '' })
     return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl: `${loginCallbackUrl}?${params}` })
   }
 
   // Legacy flow, for web apps that predate PKCE: redeem the code here and hand the browser a
   // short-lived exchange token. Never log the `code` — it is a credential until redeemed.
   try {
-    const { session, refreshToken } = await signInWithAuthorizationCode(req.params.code)
+    const { session, refreshToken } = await signInWithAuthorizationCode(code)
     const sid = createSessionExchangeToken(session)
     const redirectUrl = `${loginCallbackUrl}?${new URLSearchParams({ sid })}`
     // RFC 0103 §5.2 — the refresh cookie belongs to the app's origin. This callback is on the home

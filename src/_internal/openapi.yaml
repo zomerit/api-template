@@ -197,15 +197,27 @@ paths:
       operationId: auth/callback
       security: []
       parameters:
+        # Absent when the provider refused the sign-in — `error` / `error_description` say why
+        # (RFC 0121 §9: an invite-only pool turning away a federated sign-up nobody invited).
         - name: code
           in: query
-          required: true
+          required: false
           schema:
             type: string
         - name: state
           in: query
-          required: true
+          required: false
           allowReserved: true
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error_description
+          in: query
+          required: false
           schema:
             type: string
       responses:
