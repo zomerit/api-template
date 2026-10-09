@@ -142,8 +142,10 @@ export type LogoutResponse = LogoutDto | HttpResponse
 
 export type CallbackRequest = HttpRequest & {
   params: {
-    code: string
-    state: string
+    code?: string
+    state?: string
+    error?: string
+    error_description?: string
   }
   body: never
 }
