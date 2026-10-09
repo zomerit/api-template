@@ -79,7 +79,12 @@ export default [
         vi: 'readonly',
       },
     },
-    // Mocks and raw wire payloads: `any` is the honest type there.
-    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+    rules: {
+      // Mocks and raw wire payloads: `any` is the honest type there.
+      '@typescript-eslint/no-explicit-any': 'off',
+      // Prettier breaks a supertest chain as `request(app)\n[method](path)`, which this rule
+      // reads as a mistaken ASI — a false alarm the formatter itself keeps putting back.
+      'no-unexpected-multiline': 'off',
+    },
   },
 ]
