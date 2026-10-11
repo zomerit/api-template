@@ -210,14 +210,17 @@ paths:
           allowReserved: true
           schema:
             type: string
+        # Cognito form-encodes these (spaces as `+`), which the validator treats as reserved.
         - name: error
           in: query
           required: false
+          allowReserved: true
           schema:
             type: string
         - name: error_description
           in: query
           required: false
+          allowReserved: true
           schema:
             type: string
       responses:
