@@ -44,6 +44,9 @@ cd "$ROOT"
 bold "━━━ Step 1: Generate API types (api:generate) ━━━━━━━━━━━━━━━━━━━━━━━━"
 
 if npm run api:generate --silent 2>&1; then
+  # Stage the output: release-templates.sh commits what smoke staged before it tags, and a spec
+  # change tagged without its regenerated src/generated/ ships the old validation (v2.107).
+  git -C "$ROOT" add src/generated
   pass "API types generated"
 else
   fail "api:generate failed"
