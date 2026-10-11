@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.108",
+  "released": "2026-10-11",
+  "impact": "visible",
+  "title": "Improved error query parameter handling",
+  "summary": "Error details passed through URLs are now preserved correctly without being incorrectly encoded or stripped.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Error details in URLs are now passed through exactly as received, without modification"
+    }
+  ],
+  "breaking": []
+}
