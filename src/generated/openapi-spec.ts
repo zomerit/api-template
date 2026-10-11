@@ -384,6 +384,7 @@ export const openapi = {
             name: 'error',
             in: 'query',
             required: false,
+            allowReserved: true,
             schema: {
               type: 'string',
             },
@@ -392,6 +393,7 @@ export const openapi = {
             name: 'error_description',
             in: 'query',
             required: false,
+            allowReserved: true,
             schema: {
               type: 'string',
             },
