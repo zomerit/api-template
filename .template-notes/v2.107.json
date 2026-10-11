@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.107",
+  "released": "2026-10-11",
+  "impact": "internal",
+  "title": "Safer upgrades and security guardrails",
+  "summary": "This update improves the template upgrade process to better protect your team's custom changes, and adds coding guidelines to prevent a class of security vulnerabilities.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Upgrades now preserve your team's custom changes instead of overwriting them"
+    },
+    {
+      "kind": "fix",
+      "text": "Login errors from the identity provider are now handled more reliably"
+    }
+  ],
+  "breaking": []
+}
