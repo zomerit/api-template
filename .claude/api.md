@@ -37,6 +37,17 @@ return new HttpResponse(HttpStatus.NOT_FOUND, 'Task not found') // ✅
 return { status: HttpStatus.NOT_FOUND, message: 'Task not found' } // ❌
 ```
 
+## Regular expressions on untrusted input
+
+Node runs every request on one thread, so a regex that backtracks on a crafted request body blocks the whole api, not just that request. A regex that runs on anything from outside the code — a request body, query string, header, uploaded file or webhook payload — must match in linear time: no two quantified parts may be able to match the same characters. Cap the length first where the format has one (an email is at most 254 characters).
+
+```ts
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/ // ❌ `[^\s@]` matches `.` too: 100k dots takes seconds
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/ // ✅ labels can't contain a dot, so only one way to match
+```
+
+Checkup reports these as `sonarjs/super-linear-regex`. Fix the ones that run on outside input; waive the ones that only run on text the project controls (its own source files, constants, test fixtures), and say so in the waiver.
+
 ## Database — Schema and migrations
 
 Schema: `api/src/db/schema.ts` (hand-written). Generated output (migrations, snapshots, pulled relations): `api/db/`. Config at `api/src/db/drizzle.config.ts` (`db:deploy` and `db:studio` use `api/src/_internal/db/drizzle.config.ts`, which adds the platform tables), invoked via `api/scripts/drizzle.sh` — never call `drizzle-kit` directly. The `drizzle.sh` scripts load `.env` automatically; `db:snapshot` needs no database.
