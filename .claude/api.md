@@ -145,6 +145,31 @@ set up (the Build server, a local checkout) it logs what it would have sent and 
 `{ sent: 0 }`, so the same code runs unchanged. Never add a push SDK (Firebase, OneSignal),
 VAPID keys, or a device table of your own — the plugin owns `notification_devices`.
 
+## AI — the AI service plugin (RFC 0049)
+
+To call an AI model (Claude or OpenAI), use **`_internal/features/ai`** — never anything else:
+
+- **`ai.client().messages.create({ model, max_tokens, system?, messages, tools?, metadata })`** is the
+  Anthropic Messages API, sent through Sapilon's AI service under the project's budget and mode
+  ceiling (Services page). `model` is a **mode** — `quick`, `standard` or `deep` — never a model id;
+  a mode above the ceiling runs at the ceiling. Tune speed and cost with
+  `output_config: { effort: 'low' | 'medium' | 'high' }` before changing mode.
+- **Always pass `metadata: { user_id: <the signed-in account's id> }`.**
+- **OpenAI models:** `ai.openai().responses.create({ model, instructions?, input, tools?, safety_identifier })` is
+  OpenAI's Responses API through the same service, budget and modes — pass the account id as
+  `safety_identifier`. Only `function` tools; nothing is stored at OpenAI, so send the whole input each call
+  (`previous_response_id` is refused).
+- **Tools work, and the app runs the loop.** On `stop_reason: 'tool_use'`, run the tools yourself and
+  call again with the `tool_result` blocks. Not streamed: `stream: true` is refused.
+- **`ai.isConfigured()`** before you rely on it; where there is no key (a fresh checkout) `client()`
+  throws `AiServiceError('ai_unavailable')`, so the feature degrades instead of failing.
+- Failures throw **`AiServiceError`** with a `code`: `budget_exhausted` / `insufficient_balance` (AI is
+  resting — keep the rest of the app working), `ai_unavailable` / `env_disabled` / `service_paused` (AI
+  is off on this server), `rate_limited` (retry after `retryAfterSeconds`), `invalid_request` (fix the code).
+
+Rules: never add a model SDK with its own key, never call a model provider directly, never put a model
+key in `.env`. In tests, replace the client with `setAiClientForTests(fake)`; no test calls the real service.
+
 ## Integrations — the Integrations plugin (RFC 0111)
 
 To use a company's other systems (Slack, Stripe, Google Calendar/Drive/Sheets, Notion, Airtable,
