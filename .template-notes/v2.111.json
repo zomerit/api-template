@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.111",
+  "released": "2026-10-12",
+  "impact": "visible",
+  "title": "Voice input and speech output",
+  "summary": "The template now supports microphone transcription and text-to-speech synthesis, allowing apps to listen to users and speak responses aloud.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Apps can now transcribe microphone audio into text in real time"
+    },
+    {
+      "kind": "feature",
+      "text": "Apps can now convert text into spoken audio using a neural voice"
+    },
+    {
+      "kind": "improvement",
+      "text": "Speech features share the same AI budget and error handling as existing AI calls"
+    }
+  ],
+  "breaking": []
+}
