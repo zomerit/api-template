@@ -27,7 +27,8 @@ async function call<T>(path: string, body: Record<string, unknown>): Promise<T> 
 
 /**
  * A presigned Amazon Transcribe streaming URL for the browser: it streams 16 kHz PCM there directly
- * for up to five minutes and reads the transcript back. `languageOptions` (1–5 codes such as
+ * and reads the transcript back. Ask for it right before connecting — it must be opened within 30
+ * seconds — and treat it as a secret: never log it or store it. `languageOptions` (1–5 codes such as
  * `en-US`) — several let Transcribe tell which is spoken. Pass the signed-in user's id as `endUserRef`.
  */
 export function transcribeUrl(
