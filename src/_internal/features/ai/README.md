@@ -31,6 +31,18 @@ const response = await ai.openai().responses.create({
 The same budget, ceiling and errors apply. Only `function` tools; the service keeps nothing at
 OpenAI (`store` is always off), so send the whole input each call — `previous_response_id` is refused.
 
+## Speech
+
+```ts
+// The browser streams the microphone to Amazon Transcribe through this URL (16 kHz PCM, 5 minutes).
+const { url } = await ai.speech.transcribeUrl({ languageOptions: ['en-US', 'nl-NL'], endUserRef: session.acc })
+// A neural voice reads a reply: base64 MP3, at most 1,500 characters.
+const { audio, contentType } = await ai.speech.synthesize(text, { languageCode: 'nl-NL', endUserRef: session.acc })
+```
+
+Hand the URL to the browser from a route of your own, after your own checks. Both calls are charged
+to the project's AI budget and fail with `AiServiceError` like the rest.
+
 ## Rules
 
 - **Modes, not models.** `quick` is fast and cheap, `standard` is the default, `deep` is for hard

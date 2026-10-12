@@ -99,3 +99,35 @@ describe('ai.openai', () => {
     expect(() => ai.openai()).toThrow(expect.objectContaining({ code: 'ai_unavailable' }))
   })
 })
+
+describe('ai.speech', () => {
+  it('asks the service for a transcription URL with the Sapilon key', async () => {
+    const { setSpeechFetchForTests } = await import('.')
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ url: 'wss://x', expiresAt: 'later', sampleRate: 16000, region: 'eu-central-1' }), { status: 200 })
+    )
+    setSpeechFetchForTests(fetchMock as unknown as typeof fetch)
+    try {
+      expect((await ai.speech.transcribeUrl({ languageOptions: ['en-US'] })).url).toBe('wss://x')
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe('https://api.sapilon.test/api/ai/v1/speech/transcribe-url')
+      expect(init.headers.Authorization).toBe(`Bearer ${config.sapilon.key}`)
+    } finally {
+      setSpeechFetchForTests(undefined)
+    }
+  })
+
+  it('throws the service’s refusal as AiServiceError', async () => {
+    const { setSpeechFetchForTests } = await import('.')
+    setSpeechFetchForTests(
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: 'budget_exhausted', message: 'Budget spent' }), { status: 402 })
+      ) as unknown as typeof fetch
+    )
+    try {
+      await expect(ai.speech.synthesize('hi')).rejects.toMatchObject({ code: 'budget_exhausted' })
+    } finally {
+      setSpeechFetchForTests(undefined)
+    }
+  })
+})
