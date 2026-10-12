@@ -131,8 +131,8 @@ export const accessAudit = pgTable(
     detail: jsonb(),
   },
   (table) => [
-    index('access_audit_subject').on(table.subject, table.at.desc()),
-    check('access_audit_actor_type', sql`actor_type in ('account', 'studio')`),
+    index('access_audit_subject').on(table.subject, table.at.desc().nullsFirst()),
+    check('access_audit_actor_type_check', sql`actor_type in ('account', 'studio')`),
   ]
 )
 
