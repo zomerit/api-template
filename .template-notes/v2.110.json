@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.110",
+  "released": "2026-10-12",
+  "impact": "visible",
+  "title": "Built-in AI model support",
+  "summary": "Apps can now call Claude and OpenAI models through Sapilon's managed AI service, with automatic budget controls and graceful handling when AI is unavailable.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Apps can now use Claude AI models within the project's budget and usage limits"
+    },
+    {
+      "kind": "feature",
+      "text": "OpenAI models are also available through the same managed service and budget"
+    },
+    {
+      "kind": "feature",
+      "text": "AI features degrade gracefully instead of breaking when AI is turned off"
+    }
+  ],
+  "breaking": []
+}
