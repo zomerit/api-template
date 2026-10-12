@@ -52,7 +52,7 @@ export async function sessionFromIdToken(idToken: string): Promise<UserSession> 
     firstName: account.firstName ?? '',
     lastName: account.lastName ?? '',
     // The account's roles from the access plugin (RFC 0112); [] where the app has none.
-    roles: await resolveSessionRoles(account.id),
+    roles: await resolveSessionRoles(account.id, email),
   })
 }
 

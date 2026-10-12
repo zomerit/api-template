@@ -9,3 +9,12 @@ export class AccessDeniedError extends Error {
     this.name = 'AccessDeniedError'
   }
 }
+
+/** Thrown when sign-in or refresh meets a suspended account (RFC 0124 §8.3); the routes answer 403. */
+export class AccountSuspendedError extends Error {
+  readonly status = 403
+  constructor() {
+    super('This account is suspended')
+    this.name = 'AccountSuspendedError'
+  }
+}

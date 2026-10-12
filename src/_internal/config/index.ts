@@ -23,6 +23,7 @@ import {
   SSM_PARAM_SECRETS,
   SSM_PARAM_ADMIN_ACCOUNT_IDS,
   SSM_PARAM_SESSION_TTL_SECONDS,
+  SSM_PARAM_STUDIO_PUBLIC_KEYS,
   SSM_PARAM_TOKEN_SECRET,
   SSM_PARAM_VAPID_PRIVATE_KEY,
   SSM_PARAM_VAPID_PUBLIC_KEY,
@@ -168,6 +169,15 @@ export type ConfigBase = {
     /** Origin of Sapilon's api; the gateways live under `/api/…` on it. Defaults to the app's address (RFC 0117). */
     apiUrl: string
   }
+
+  // RFC 0124 §6.2 — how this server recognises Sapilon's Studio. `publicKeys` is `{ [kid]: PEM }`
+  // from env `STUDIO_PUBLIC_KEYS` or SSM `studio-public-keys` (publish writes it); empty means no
+  // Studio token verifies. `audience` is `<project>:<env>` (env `STUDIO_AUDIENCE` overrides it, as a
+  // Build Server's is set for it), the only audience a token for this server carries.
+  studio: {
+    publicKeys: Record<string, string>
+    audience: string
+  }
 }
 
 type EnvVars = {
@@ -187,6 +197,8 @@ type EnvVars = {
   VAPID_SUBJECT?: string
   SAPILON_KEY?: string
   SAPILON_API_URL?: string
+  STUDIO_PUBLIC_KEYS?: string
+  STUDIO_AUDIENCE?: string
 } & NodeJS.ProcessEnv
 
 export type BaseConfigContext = {
@@ -308,6 +320,11 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
 
     sapilon: sapilonConfig(envVars, ssmParams),
 
+    studio: {
+      publicKeys: parsePublicKeys(envVars.STUDIO_PUBLIC_KEYS || ssmParams[SSM_PARAM_STUDIO_PUBLIC_KEYS]),
+      audience: envVars.STUDIO_AUDIENCE || `${envVars.PROJECT_NAME}:${env}`,
+    },
+
     oidc: null,
   }
 
@@ -332,6 +349,21 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     envVars,
     ssmParams,
     prefix,
+  }
+}
+
+/** `{ [kid]: pem }` from JSON; anything else (unset, malformed, wrong shape) is no keys. */
+function parsePublicKeys(raw: string | undefined): Record<string, string> {
+  if (!raw) return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.fromEntries(Object.entries(parsed).filter(([, pem]) => typeof pem === 'string')) as Record<
+      string,
+      string
+    >
+  } catch {
+    return {}
   }
 }
 

@@ -1,5 +1,17 @@
 import { sql } from 'drizzle-orm'
-import { check, index, pgEnum, pgTable, primaryKey, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import {
+  check,
+  index,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core'
 
 // RFC 0112 §5.2 — the access model's three tables. The plugin owns the definitions and the app's
 // `db/schema.ts` re-exports them, as with the file and notification services.
@@ -67,3 +79,61 @@ export const accessStatements = pgTable(
 
 export type AccessRoleRow = typeof accessRoles.$inferSelect
 export type AccessStatementRow = typeof accessStatements.$inferSelect
+
+// RFC 0124 — people, invitations and the audit log. Same rule: no foreign key to `accounts`.
+
+export const accessInvitations = pgTable(
+  'access_invitations',
+  {
+    id: uuid()
+      .default(sql`gen_uuid_v7()`)
+      .primaryKey()
+      .notNull(),
+    email: text().notNull(),
+    name: text(),
+    roleKey: text('role_key'),
+    /** An account id, or `studio:<email>` for an invitation sent from Sapilon's Studio. */
+    invitedBy: text('invited_by').notNull(),
+    invitedAt: timestamp('invited_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
+    acceptedAt: timestamp('accepted_at', { mode: 'date', withTimezone: true }),
+    acceptedAccountId: uuid('accepted_account_id'),
+    revokedAt: timestamp('revoked_at', { mode: 'date', withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('access_invitations_open_email')
+      .on(sql`lower(${table.email})`)
+      .where(sql`${table.acceptedAt} is null and ${table.revokedAt} is null`),
+  ]
+)
+
+export const accessPeople = pgTable('access_people', {
+  accountId: uuid('account_id').primaryKey().notNull(),
+  suspendedAt: timestamp('suspended_at', { mode: 'date', withTimezone: true }),
+  suspendedBy: text('suspended_by'),
+  lastSignInAt: timestamp('last_sign_in_at', { mode: 'date', withTimezone: true }),
+})
+
+export const accessAudit = pgTable(
+  'access_audit',
+  {
+    id: uuid()
+      .default(sql`gen_uuid_v7()`)
+      .primaryKey()
+      .notNull(),
+    at: timestamp({ mode: 'date', withTimezone: true }).defaultNow().notNull(),
+    /** 'account' | 'studio' */
+    actorType: text('actor_type').notNull(),
+    /** An account id, or the Sapilon account's email for a Studio actor. */
+    actor: text().notNull(),
+    action: text().notNull(),
+    /** An account id or an invitation id. */
+    subject: text().notNull(),
+    detail: jsonb(),
+  },
+  (table) => [
+    index('access_audit_subject').on(table.subject, table.at.desc()),
+    check('access_audit_actor_type', sql`actor_type in ('account', 'studio')`),
+  ]
+)
+
+export type AccessInvitationRow = typeof accessInvitations.$inferSelect

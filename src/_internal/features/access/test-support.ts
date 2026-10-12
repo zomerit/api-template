@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
@@ -33,18 +33,23 @@ export async function createScratchDatabase(): Promise<{
   const url = new URL(adminUrl!)
   url.pathname = `/${name}`
   const pool = new Pool({ connectionString: url.toString(), max: 4 })
+  // Dropping the database `with (force)` can reach a client still closing its socket; that is expected.
+  pool.on('error', () => {})
   await pool.query('create extension if not exists pgcrypto')
   await pool.query(
     `create or replace function public.gen_uuid_v7() returns uuid language sql as $$ select gen_random_uuid() $$`
   )
   // A stand-in for the app's accounts table, for the member listing's join.
   await pool.query(
-    `create table accounts (id uuid primary key default gen_random_uuid(), email varchar, first_name varchar, last_name varchar)`
+    `create table accounts (id uuid primary key default gen_random_uuid(), email varchar, first_name varchar, last_name varchar, created timestamp default now())`
   )
-  for (const statement of readFileSync(join(__dirname, '../../db/0000_access.sql'), 'utf8').split(
-    '--> statement-breakpoint'
-  )) {
-    await pool.query(statement)
+  const migrations = join(__dirname, '../../db')
+  for (const file of readdirSync(migrations)
+    .filter((name) => /^\d{4}_.*\.sql$/.test(name))
+    .sort()) {
+    for (const statement of readFileSync(join(migrations, file), 'utf8').split('--> statement-breakpoint')) {
+      await pool.query(statement)
+    }
   }
   return {
     db: drizzle(pool),

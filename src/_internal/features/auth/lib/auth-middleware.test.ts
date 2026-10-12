@@ -1,8 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ enabled: true, allowed: true, throws: false, calls: [] as unknown[][] }))
+import { generateKeyPairSync, sign } from 'node:crypto'
+
+const state = vi.hoisted(() => ({
+  enabled: true,
+  allowed: true,
+  throws: false,
+  calls: [] as unknown[][],
+  studio: { publicKeys: {} as Record<string, string>, audience: 'shop:prod' },
+}))
 vi.mock('@/app', () => ({ logger: { debug: vi.fn() } }))
-vi.mock('@/config', () => ({ config: { auth: { staffAccountIds: [] } } }))
+vi.mock('@/config', () => ({
+  config: {
+    auth: { staffAccountIds: [] },
+    get studio() {
+      return state.studio
+    },
+  },
+}))
 vi.mock('./session-token', () => ({
   verifySessionToken: () => ({
     acc: 'acc-1',
@@ -41,6 +56,7 @@ const openapi = {
       },
     },
     '/open': { get: { operationId: 'open', security: [{ bearerAuth: [] }] } },
+    '/people': { get: { operationId: 'people', security: [{ bearerAuth: [] }], 'x-studio': true } },
   },
 } as never
 
@@ -85,5 +101,76 @@ describe('authMiddleware x-access', () => {
     const { next } = await run('GET', '/open')
     expect(state.calls).toEqual([])
     expect(next).toHaveBeenCalledWith()
+  })
+})
+
+describe('authMiddleware Studio tokens (RFC 0124 §6.2)', () => {
+  const pair = generateKeyPairSync('ed25519')
+  const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const studioToken = (over: Record<string, unknown> = {}, alg = 'EdDSA') => {
+    const head = b64({ alg, typ: 'JWT', kid: 'k1' })
+    const body = b64({
+      iss: 'sapilon',
+      aud: 'shop:prod',
+      sub: 'acc-9',
+      name: 'Farhad',
+      email: 'farhad@sapilon.test',
+      scope: 'people',
+      exp: Date.now() / 1000 + 60,
+      ...over,
+    })
+    return `${head}.${body}.${sign(null, Buffer.from(`${head}.${body}`), pair.privateKey).toString('base64url')}`
+  }
+  const runWith = async (token: string, method: string, path: string) => {
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() }
+    const next = vi.fn()
+    const req = { method, path, url: path, headers: { authorization: `Bearer ${token}` } } as Record<string, unknown>
+    await authMiddleware(openapi, 'secret')(req as never, res as never, next)
+    return { res, next, req }
+  }
+
+  beforeEach(() => {
+    Object.assign(state, { enabled: true, allowed: true, throws: false, calls: [] })
+    state.studio.publicKeys = { k1: pair.publicKey.export({ type: 'spki', format: 'pem' }).toString() }
+  })
+
+  it('opens an x-studio operation and sets the principal, skipping the session', async () => {
+    const { next, req } = await runWith(studioToken(), 'GET', '/people')
+    expect(next).toHaveBeenCalledWith()
+    expect(req.studio).toEqual({ email: 'farhad@sapilon.test', name: 'Farhad', sub: 'acc-9' })
+    expect(req.user).toBeUndefined()
+  })
+  it.each([
+    ['/open', 'an operation that is not x-studio'],
+    ['/reports/42', 'an app operation guarded by x-access'],
+  ])('is a 401 on %s — %s', async (path) => {
+    const { res, next } = await runWith(studioToken(), path === '/reports/42' ? 'PATCH' : 'GET', path)
+    expect(res.status).toHaveBeenCalledWith(401)
+    expect(next).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['another audience', { aud: 'shop:stage' }],
+    ['an expired token', { exp: Date.now() / 1000 - 120 }],
+    ['another scope', { scope: 'admin' }],
+  ])('is a 401 for %s', async (_name, over) => {
+    const { res, next } = await runWith(studioToken(over), 'GET', '/people')
+    expect(res.status).toHaveBeenCalledWith(401)
+    expect(next).not.toHaveBeenCalled()
+  })
+  it('is a 401 when the server has no Studio keys', async () => {
+    state.studio.publicKeys = {}
+    const { res } = await runWith(studioToken(), 'GET', '/people')
+    expect(res.status).toHaveBeenCalledWith(401)
+  })
+  it('does not fall back to the session path for a bad EdDSA token', async () => {
+    const { res, next, req } = await runWith(studioToken({ aud: 'x' }), 'GET', '/open')
+    expect(res.status).toHaveBeenCalledWith(401)
+    expect(next).not.toHaveBeenCalled()
+    expect(req.user).toBeUndefined()
+  })
+  it('leaves an ordinary session token on an x-studio operation to the session path', async () => {
+    const { next, req } = await runWith(studioToken({}, 'HS256'), 'GET', '/people')
+    expect(next).toHaveBeenCalledWith()
+    expect((req.user as { acc: string }).acc).toBe('acc-1')
   })
 })

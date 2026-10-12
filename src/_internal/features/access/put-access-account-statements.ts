@@ -7,6 +7,7 @@ import {
 } from '@/generated'
 import { and, eq } from 'drizzle-orm'
 import { accessFor, invalidateAccess } from './lib/access-for'
+import { actorOf, audit } from './lib/audit'
 import { adminAccountIds, conflict, gate, toStatement, validateStatements } from './lib/admin'
 import { accessStatements } from './schema'
 
@@ -40,6 +41,7 @@ export default async (req: PutAccessAccountStatementsRequest): Promise<PutAccess
         }))
       )
     }
+    await audit(tx, actorOf(req), 'exceptions', accountId, { count: statements.length })
   })
   invalidateAccess(accountId)
   const rows = await db

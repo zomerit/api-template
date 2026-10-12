@@ -6,6 +6,7 @@ import { createOperationMatcher } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
 import { verifySessionToken } from './session-token'
+import { isStudioToken, verifyStudioToken } from './studio-token'
 
 export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): RequestHandler {
   // Matchers are precompiled once; the per-request match is stashed on `req`
@@ -47,6 +48,23 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
     // 4. Verify token — signature and expiry. A 401 on a request that carried a token is what
     // sends the browser back through sign-in.
     const [, token] = header.split(' ')
+
+    // 3b. A Sapilon-signed Studio token (RFC 0124 §6.2) opens only `x-studio` operations. Anything
+    // else — wrong audience, expired, unknown key, an operation it may not reach — is a plain 401,
+    // never a fall-through to the session path.
+    if (isStudioToken(token)) {
+      const principal =
+        operation['x-studio'] === true
+          ? verifyStudioToken(token, config.studio?.publicKeys ?? {}, config.studio?.audience ?? '')
+          : null
+      if (!principal) {
+        logger.debug(`Invalid Studio token, url: ${req.url}`)
+        return res.status(401).json({ error: 'Invalid or expired token' })
+      }
+      req.studio = principal
+      return next()
+    }
+
     const session = verifySessionToken(token, jwtSecret)
     if (!session) {
       logger.debug(`Invalid or expired token, url: ${req.url}`)

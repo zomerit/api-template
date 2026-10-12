@@ -1,5 +1,6 @@
 import { logger } from '@/app'
 import { HttpResponse, HttpStatus, SessionRequest, SessionResponse } from '@/generated'
+import { AccountSuspendedError } from '@internal/features/access/errors'
 import { keepRefreshCookie, signSessionToken, verifySessionExchangeToken } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
@@ -19,6 +20,7 @@ export default async (req: SessionRequest): Promise<SessionResponse> => {
         headers: keepRefreshCookie(refreshToken, req.headers),
       })
     } catch (error) {
+      if (error instanceof AccountSuspendedError) return new HttpResponse(HttpStatus.FORBIDDEN, error.message)
       logSignInFailure('auth/session', error)
       // A spent, expired or foreign code, or a verifier that does not match — sign in again.
       return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Sign-in could not be completed. Please try again.')

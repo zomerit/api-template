@@ -2,6 +2,7 @@ import { db } from '@/app'
 import { HttpResponse, HttpStatus, PutAccessRoleStatementsRequest, PutAccessRoleStatementsResponse } from '@/generated'
 import { and, eq } from 'drizzle-orm'
 import { invalidateAccess } from './lib/access-for'
+import { actorOf, audit } from './lib/audit'
 import { adminAccountIds, conflict, findRole, gate, notFound, roleDto, validateStatements } from './lib/admin'
 import { accessRoleMembers, accessStatements } from './schema'
 
@@ -47,6 +48,7 @@ export default async (req: PutAccessRoleStatementsRequest): Promise<PutAccessRol
         }))
       )
     }
+    await audit(tx, actorOf(req), 'role.statements', role.id, { count: statements.length })
   })
   invalidateAccess()
   return roleDto(role)

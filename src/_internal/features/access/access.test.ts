@@ -123,16 +123,14 @@ describe.skipIf(!reachable)('access plugin (database)', () => {
         .insert(accessRoles)
         .values({ key: `app-${randomUUID()}`, name: 'Mine', source: 'app' })
         .returning()
-      await db
-        .insert(accessStatements)
-        .values({
-          subjectType: 'role',
-          subjectId: appRole.id,
-          effect: 'allow',
-          action: 'view',
-          resource: 'invoice',
-          source: 'app',
-        })
+      await db.insert(accessStatements).values({
+        subjectType: 'role',
+        subjectId: appRole.id,
+        effect: 'allow',
+        action: 'view',
+        resource: 'invoice',
+        source: 'app',
+      })
       await db
         .insert(accessRoleMembers)
         .values({ roleId: appRole.id, memberType: 'role', memberId: (await roleId('user'))! })
@@ -170,16 +168,14 @@ describe.skipIf(!reachable)('access plugin (database)', () => {
     })
     it('lets a deny on the account beat its role’s allow', async () => {
       await join_('finance', A)
-      await db
-        .insert(accessStatements)
-        .values({
-          subjectType: 'account',
-          subjectId: A,
-          effect: 'deny',
-          action: 'approve',
-          resource: 'invoice/9',
-          source: 'app',
-        })
+      await db.insert(accessStatements).values({
+        subjectType: 'account',
+        subjectId: A,
+        effect: 'deny',
+        action: 'approve',
+        resource: 'invoice/9',
+        source: 'app',
+      })
       invalidateAccess()
       expect(await canAccount(A, 'approve', 'invoice/9')).toBe(false)
       expect(await canAccount(A, 'approve', 'invoice/10')).toBe(true)
@@ -202,16 +198,14 @@ describe.skipIf(!reachable)('access plugin (database)', () => {
       expect(await can(req, 'view', 'report/5')).toBe(true)
       expect(await allowedIds(req, 'view', 'report')).toBe('all')
       expect(await allowedIds({}, 'view', 'report')).toBe('none')
-      await db
-        .insert(accessStatements)
-        .values({
-          subjectType: 'account',
-          subjectId: A,
-          effect: 'deny',
-          action: 'view',
-          resource: 'report/5',
-          source: 'app',
-        })
+      await db.insert(accessStatements).values({
+        subjectType: 'account',
+        subjectId: A,
+        effect: 'deny',
+        action: 'view',
+        resource: 'report/5',
+        source: 'app',
+      })
       invalidateAccess(A)
       expect(await allowedIds(req, 'view', 'report')).toEqual({ allExcept: ['5'] })
     })
@@ -227,16 +221,14 @@ describe.skipIf(!reachable)('access plugin (database)', () => {
       for (let i = 0; i < 7; i++)
         await db.insert(accessRoleMembers).values({ roleId: ids[i + 1], memberType: 'role', memberId: ids[i] })
       await db.insert(accessRoleMembers).values({ roleId: ids[0], memberType: 'account', memberId: B })
-      await db
-        .insert(accessStatements)
-        .values({
-          subjectType: 'role',
-          subjectId: ids[7],
-          effect: 'allow',
-          action: 'edit',
-          resource: 'invoice',
-          source: 'app',
-        })
+      await db.insert(accessStatements).values({
+        subjectType: 'role',
+        subjectId: ids[7],
+        effect: 'allow',
+        action: 'edit',
+        resource: 'invoice',
+        source: 'app',
+      })
       invalidateAccess()
       expect(await canAccount(B, 'edit', 'invoice')).toBe(false)
     })

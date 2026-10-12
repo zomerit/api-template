@@ -1,7 +1,7 @@
 import { and, eq, inArray, or } from 'drizzle-orm'
 import type { Compiled, RawStatement } from './evaluate'
 import { compile } from './evaluate'
-import { accessRoleMembers, accessRoles, accessStatements } from '../schema'
+import { accessPeople, accessRoleMembers, accessRoles, accessStatements } from '../schema'
 import { getCatalog } from './state'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 
@@ -59,6 +59,23 @@ export async function accessFor(db: Db, accountId: string): Promise<AccountAcces
   if (!catalog) return { compiled: { allow: [], deny: [] }, roles: [] }
 
   const roles = await roleIdsFor(db, accountId)
+
+  // RFC 0124 §8.3 — a suspended account is `deny * on *`, before anything else, so `can`,
+  // `requireAccess`, `allowedIds` and `x-access` all say no without a new check in any feature.
+  // Its roles are kept (restoring brings back exactly what it had).
+  const [person] = await db
+    .select({ suspendedAt: accessPeople.suspendedAt })
+    .from(accessPeople)
+    .where(eq(accessPeople.accountId, accountId))
+  if (person?.suspendedAt) {
+    const suspended = {
+      compiled: { allow: [], deny: [{ action: '*', resource: '*', effect: 'deny' as const }] },
+      roles: [...roles.values()].sort(),
+    }
+    remember(accountId, suspended)
+    return suspended
+  }
+
   const rows = await db
     .select()
     .from(accessStatements)
@@ -81,7 +98,11 @@ export async function accessFor(db: Db, accountId: string): Promise<AccountAcces
   if ([...roles.values()].includes('admin')) statements.push({ effect: 'allow', action: '*', resource: '*' })
 
   const value = { compiled: compile(statements, catalog), roles: [...roles.values()].sort() }
+  remember(accountId, value)
+  return value
+}
+
+function remember(accountId: string, value: AccountAccess) {
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!)
   cache.set(accountId, { at: Date.now(), value })
-  return value
 }

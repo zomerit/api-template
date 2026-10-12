@@ -44,6 +44,10 @@ export const SSM_PARAM_VAPID_PUBLIC_KEY = 'vapid-public-key'
 export const SSM_PARAM_VAPID_PRIVATE_KEY = 'vapid-private-key'
 // RFC 0111 §7.1 — the Sapilon key the app calls Sapilon's gateways with (AI, integrations). Written at publish.
 export const SSM_PARAM_SAPILON_KEY = 'sapilon-key'
+/** RFC 0124 §6.2 — Sapilon's Studio signing keys (public halves), JSON `{ [kid]: pem }`. */
+export const SSM_PARAM_STUDIO_PUBLIC_KEYS = 'studio-public-keys'
+/** RFC 0124 §9 — the app's own Cognito pool, for the people operations' IAM and API calls. */
+export const SSM_PARAM_USER_POOL_ARN = 'user-pool-arn'
 // RFC 0114 §7.1 — one JSON SecureString (name → value) of the project's own secrets, written at apply/publish.
 export const SSM_PARAM_SECRETS = 'secrets'
 
@@ -64,6 +68,8 @@ export const RESERVED_SECRET_NAMES = [
   'PROJECT_NAME',
   'HAS_SSM_PARAMS',
   'DATABASE_URL',
+  'STUDIO_PUBLIC_KEYS',
+  'STUDIO_AUDIENCE',
   'TOKEN_SECRET',
   'HOME_PAGE_URL',
   'TRUST_PROXY_HOPS',

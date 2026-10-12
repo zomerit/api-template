@@ -27,10 +27,29 @@ export default async (): Promise<TestAccountsResponse> => {
   })
 
   // Each account's roles and the roles a new test user can join (RFC 0112 §11); empty without the access model.
-  const { roleChoices, rolesByAccount } = await devAccessInfo(rows.map((row) => row.id))
+  const { roleChoices, rolesByAccount, suspendedIds = [], invited = [] } = await devAccessInfo(rows.map((row) => row.id))
+  const suspended = new Set(suspendedIds)
 
   return {
-    accounts: rows.map((row) => ({ ...row, email: row.email ?? '', roles: rolesByAccount[row.id] ?? [] })),
+    accounts: [
+      ...rows.map((row) => ({
+        ...row,
+        email: row.email ?? '',
+        roles: rolesByAccount[row.id] ?? [],
+        ...(suspended.has(row.id) && { status: 'suspended' as const }),
+      })),
+      // RFC 0124 — an open invitation can be tried here before anyone has signed in with it.
+      ...invited
+        .filter((row) => !rows.some((account) => account.email?.toLowerCase() === row.email.toLowerCase()))
+        .map((row) => ({
+          id: row.id,
+          email: row.email,
+          firstName: row.name,
+          lastName: null,
+          roles: row.roleName ? [row.roleName] : [],
+          status: 'invited' as const,
+        })),
+    ],
     roleChoices,
   }
 }

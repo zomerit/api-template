@@ -15,10 +15,13 @@ const MAX_DEPTH = 5
 
 /** 404 where the app has no access model; 403 unless the caller may `action` on `access`. */
 export async function gate(
-  req: { user?: { acc?: string } | null },
+  req: { user?: { acc?: string } | null; studio?: unknown },
   action: 'view' | 'edit'
 ): Promise<HttpResponse | null> {
   if (!getDeclaration()) return new HttpResponse(HttpStatus.NOT_FOUND, 'This app has no access model')
+  // RFC 0124 §6.2 — a verified Studio principal is admin-equivalent on the `access` resource only.
+  // The auth middleware lets one through on `x-studio` operations alone.
+  if (req.studio) return null
   if (!(await canAccount(req.user?.acc, action, ACCESS_RESOURCE))) {
     return new HttpResponse(HttpStatus.FORBIDDEN, 'You do not have access to manage access')
   }

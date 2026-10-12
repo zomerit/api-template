@@ -18,6 +18,8 @@ export type ApiOperation = {
   'x-roles'?: string[]
   /** RFC 0112 — `{ action, resource }`; `{param}` in `resource` is filled from the path. */
   'x-access'?: { action: string; resource: string }
+  /** RFC 0124 — a Sapilon-signed Studio token may open this operation (the people and access-admin ones). */
+  'x-studio'?: boolean
 }
 
 export type OperationMatch = {

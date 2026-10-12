@@ -1,6 +1,7 @@
 import { logger } from '@/app'
 import { config } from '@/config'
 import { HttpResponse, HttpStatus, RefreshRequest, RefreshResponse } from '@/generated'
+import { AccountSuspendedError } from '@internal/features/access/errors'
 import { errors } from 'openid-client'
 import { clearRefreshCookie, keepRefreshCookie, openRefreshToken, readRefreshCookie, signSessionToken } from './lib'
 import { sessionFromIdToken } from './lib/sign-in-with-code'
@@ -38,6 +39,13 @@ export default async (req: RefreshRequest): Promise<RefreshResponse> => {
       headers: keepRefreshCookie(tokens.refresh_token, req.headers),
     })
   } catch (error) {
+    // RFC 0124 §8.3 — a suspended person ends here, at the next refresh.
+    if (error instanceof AccountSuspendedError) {
+      return new HttpResponse(HttpStatus.FORBIDDEN, {
+        body: error.message,
+        headers: clearRefreshCookie(req.headers),
+      })
+    }
     // The provider answered with an error — expired, revoked, user disabled: sign in again.
     if (error instanceof errors.OPError) {
       logger.info(`auth/refresh: refused by the identity provider (${error.error})`)

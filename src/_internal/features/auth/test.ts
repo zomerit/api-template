@@ -15,9 +15,9 @@ export default async (req: TestRequest): Promise<TestResponse> => {
 
   // "New test user as <role>" (RFC 0112 §11). The first account of an app is the admin whatever it asks
   // for, so `resolveSessionRoles` places it first; the chosen role is added on top.
-  await resolveSessionRoles(account.id)
+  await resolveSessionRoles(account.id, req.body.email)
   if (req.body.roleKey) await addAccountToRole(account.id, req.body.roleKey)
-  const roles = await resolveSessionRoles(account.id)
+  const roles = await resolveSessionRoles(account.id, req.body.email)
 
   // Create a session for the user
   const session = createSession({

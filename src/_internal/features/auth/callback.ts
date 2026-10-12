@@ -2,6 +2,7 @@ import { logger } from '@/app'
 import { config } from '@/config'
 import { WEB_LOGIN_CALLBACK_PATH } from '@/constants'
 import { CallbackRequest, CallbackResponse, HttpResponse, HttpStatus } from '@/generated'
+import { AccountSuspendedError } from '@internal/features/access/errors'
 import { joinURL } from 'ufo'
 import { createSessionExchangeToken, decodeAuthState, keepRefreshCookie, resolveLoginReturn } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
@@ -49,6 +50,7 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
     logger.info(`auth/callback: redirecting to ${origin}`)
     return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl, headers })
   } catch (error) {
+    if (error instanceof AccountSuspendedError) return new HttpResponse(HttpStatus.FORBIDDEN, error.message)
     return new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, logSignInFailure('login callback', error))
   }
 }

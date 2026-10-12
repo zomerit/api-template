@@ -2,6 +2,7 @@ import { db } from '@/app'
 import { HttpResponse, HttpStatus, PutAccessRoleMembersRequest, PutAccessRoleMembersResponse } from '@/generated'
 import { and, eq, inArray } from 'drizzle-orm'
 import { invalidateAccess } from './lib/access-for'
+import { actorOf, audit } from './lib/audit'
 import {
   adminAccountIds,
   conflict,
@@ -82,6 +83,10 @@ export default async (req: PutAccessRoleMembersRequest): Promise<PutAccessRoleMe
           .values(includeIds.map((roleId) => ({ roleId, memberType: 'role', memberId: role.id })))
       }
     }
+    await audit(tx, actorOf(req), 'role.members', role.id, {
+      members: accountIds.length,
+      ...(includesChanged && { includes: wantedIncludes }),
+    })
   })
   invalidateAccess()
   return { accounts: await describeAccounts(accountIds), includes: wantedIncludes }

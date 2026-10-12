@@ -1,4 +1,4 @@
-import type { UserSession } from '../http-core'
+import type { StudioPrincipal, UserSession } from '../http-core'
 import type { OperationMatch } from '../utils/openapi-matchers'
 
 /**
@@ -14,6 +14,8 @@ declare global {
 
     interface Request {
       operationMatch?: OperationMatch
+      /** RFC 0124 — the Studio principal of a verified Sapilon-signed token. */
+      studio?: StudioPrincipal
     }
   }
 }

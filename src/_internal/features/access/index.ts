@@ -12,15 +12,16 @@
  * copy; decisions read the database through this plugin.
  */
 import { db, logger } from '@/app'
-import { and, eq, inArray, sql } from 'drizzle-orm'
-import { AccessDeniedError } from './errors'
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { AccessDeniedError, AccountSuspendedError } from './errors'
+import { actorLabel, audit } from './lib/audit'
 import { accessFor, invalidateAccess, roleIdsFor, type Db } from './lib/access-for'
 import { allowedIds as evaluateAllowedIds, decide, explain, type AllowedIds } from './lib/evaluate'
 import { reconcileDeclared } from './lib/reconcile'
 import { getDeclaration, initAccess, isAccessEnabled } from './lib/state'
-import { accessRoleMembers, accessRoles } from './schema'
+import { accessInvitations, accessPeople, accessRoleMembers, accessRoles } from './schema'
 
-export { AccessDeniedError } from './errors'
+export { AccessDeniedError, AccountSuspendedError } from './errors'
 export { invalidateAccess, accessFor } from './lib/access-for'
 export { AccessConfigError } from './lib/load-catalog'
 export { isAccessEnabled, getDeclaration } from './lib/state'
@@ -95,14 +96,45 @@ export async function explainAccount(accountId: string, action: string, resource
  * (RFC 0112 §5): the very first account becomes `admin`; later ones join `defaultRole`. Called when a
  * session is minted, so it also seeds the token's `roles`. Empty when the plugin is inert.
  */
-export async function resolveSessionRoles(accountId: string): Promise<string[]> {
+export async function resolveSessionRoles(accountId: string, email?: string | null): Promise<string[]> {
   const declaration = getDeclaration()
   if (!declaration) return []
-  await placeNewAccount(db, accountId, declaration.defaultRole)
+  // RFC 0124 §8.3 — a suspended account gets no session, at sign-in or at refresh.
+  const [person] = await db
+    .select({ suspendedAt: accessPeople.suspendedAt })
+    .from(accessPeople)
+    .where(eq(accessPeople.accountId, accountId))
+  if (person?.suspendedAt) throw new AccountSuspendedError()
+  await placeNewAccount(db, accountId, declaration.defaultRole, email ?? (await emailOf(accountId)))
+  await touchSignIn(accountId)
   return (await accessFor(db, accountId)).roles
 }
 
-async function placeNewAccount(client: Db, accountId: string, defaultRole: string): Promise<void> {
+async function emailOf(accountId: string): Promise<string | null> {
+  try {
+    const result = await db.execute<{ email: string | null }>(
+      sql`select email from accounts where id = ${accountId}::uuid`
+    )
+    return result.rows[0]?.email ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Stamps the last sign-in (RFC 0124 §8.2), at most once an hour per person. */
+async function touchSignIn(accountId: string): Promise<void> {
+  await db.execute(sql`
+    insert into access_people (account_id, last_sign_in_at) values (${accountId}::uuid, now())
+    on conflict (account_id) do update set last_sign_in_at = now()
+    where access_people.last_sign_in_at is null or access_people.last_sign_in_at < now() - interval '1 hour'`)
+}
+
+async function placeNewAccount(
+  client: Db,
+  accountId: string,
+  defaultRole: string,
+  email: string | null
+): Promise<void> {
   const owns = await client
     .select({ one: sql`1` })
     .from(accessRoleMembers)
@@ -113,6 +145,30 @@ async function placeNewAccount(client: Db, accountId: string, defaultRole: strin
   await client.transaction(async (tx) => {
     // Two first sign-ins at once must not both become admin.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('access-first-account'))`)
+    // An open invitation for this address decides the role (RFC 0124 §8.1) — claimed first, so
+    // exactly one sign-in accepts it.
+    const invitation = email
+      ? (
+          await tx
+            .update(accessInvitations)
+            .set({ acceptedAt: new Date(), acceptedAccountId: accountId })
+            .where(
+              and(
+                sql`lower(${accessInvitations.email}) = lower(${email})`,
+                sql`${accessInvitations.acceptedAt} is null and ${accessInvitations.revokedAt} is null`
+              )
+            )
+            .returning()
+        )[0]
+      : undefined
+    if (invitation) {
+      await audit(tx, { type: 'account', id: accountId }, 'invitation.accept', accountId, {
+        invitation: invitation.id,
+        role: invitation.roleKey,
+        invitedBy: invitation.invitedBy,
+      })
+    }
+
     const [admin] = await tx.select({ id: accessRoles.id }).from(accessRoles).where(eq(accessRoles.key, 'admin'))
     if (!admin) return
     const existingAdmin = await tx
@@ -128,14 +184,18 @@ async function placeNewAccount(client: Db, accountId: string, defaultRole: strin
         .onConflictDoNothing()
       return
     }
-    // `user` is implicit for every account; only a different default needs a row.
-    if (defaultRole === 'user') return
-    const [role] = await tx.select({ id: accessRoles.id }).from(accessRoles).where(eq(accessRoles.key, defaultRole))
-    if (role)
+    // `user` is implicit for every account; only a different role needs a row. The invited role wins
+    // over `defaultRole` while it still exists.
+    const keys = [invitation?.roleKey, defaultRole].filter((key): key is string => !!key && key !== 'user')
+    for (const key of invitation?.roleKey === 'user' ? [] : keys) {
+      const [role] = await tx.select({ id: accessRoles.id }).from(accessRoles).where(eq(accessRoles.key, key))
+      if (!role) continue
       await tx
         .insert(accessRoleMembers)
         .values({ roleId: role.id, memberType: 'account', memberId: accountId })
         .onConflictDoNothing()
+      break
+    }
   })
   invalidateAccess(accountId)
 }
@@ -148,8 +208,12 @@ async function placeNewAccount(client: Db, accountId: string, defaultRole: strin
 export async function devAccessInfo(accountIds: string[]): Promise<{
   roleChoices: { key: string; name: string }[]
   rolesByAccount: Record<string, string[]>
+  /** Of `accountIds`, the suspended ones (RFC 0124 §8.3) — the picker shows them as Suspended. */
+  suspendedIds: string[]
+  /** Open invitations that match no account yet — the picker lists them as Invited, so an invite can be tried. */
+  invited: { id: string; email: string; name: string | null; roleName: string | null }[]
 }> {
-  if (!isAccessEnabled()) return { roleChoices: [], rolesByAccount: {} }
+  if (!isAccessEnabled()) return { roleChoices: [], rolesByAccount: {}, suspendedIds: [], invited: [] }
   const roles = await db.select().from(accessRoles)
   const names = new Map(roles.map((role) => [role.id, role.name]))
   const memberships = accountIds.length
@@ -160,9 +224,27 @@ export async function devAccessInfo(accountIds: string[]): Promise<{
     : []
   const rolesByAccount: Record<string, string[]> = {}
   for (const row of memberships) (rolesByAccount[row.memberId] ??= []).push(names.get(row.roleId) ?? '')
+  const suspended = accountIds.length
+    ? await db
+        .select({ id: accessPeople.accountId })
+        .from(accessPeople)
+        .where(and(inArray(accessPeople.accountId, accountIds), isNotNull(accessPeople.suspendedAt)))
+    : []
+  const open = await db
+    .select()
+    .from(accessInvitations)
+    .where(and(isNull(accessInvitations.acceptedAt), isNull(accessInvitations.revokedAt)))
+  const keyNames = new Map(roles.map((role) => [role.key, role.name]))
   return {
     roleChoices: roles.filter((role) => role.key !== 'admin').map((role) => ({ key: role.key, name: role.name })),
     rolesByAccount,
+    suspendedIds: suspended.map((row) => row.id),
+    invited: open.map((row) => ({
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      roleName: row.roleKey ? (keyNames.get(row.roleKey) ?? row.roleKey) : null,
+    })),
   }
 }
 

@@ -298,6 +298,12 @@ paths:
                           items:
                             type: string
                           description: Names of the roles the account is in (empty without the access model).
+                        status:
+                          type: string
+                          enum:
+                            - suspended
+                            - invited
+                          description: Absent for an ordinary account. A suspended account can't sign in; an invited one has an open invitation and no account yet.
                   roleChoices:
                     type: array
                     description: The roles a new test user can be created into.
@@ -464,6 +470,7 @@ paths:
   /access/catalog:
     get:
       operationId: access/get-access-catalog
+      x-studio: true
       summary: The app's access vocabulary — actions, resources, permissions
       security:
         - bearerAuth: []
@@ -543,6 +550,7 @@ paths:
   /access/roles:
     get:
       operationId: access/list-access-roles
+      x-studio: true
       summary: Roles with their statements, includes and member counts
       description: Needs `view` on `access`.
       security:
@@ -898,6 +906,7 @@ paths:
         - Access
     put:
       operationId: access/put-access-account-statements
+      x-studio: true
       summary: Replace the statements attached to one account
       description: Needs `edit` on `access`. A deny on an `admin` member is refused — 409.
       security:
@@ -939,6 +948,7 @@ paths:
   /access/check:
     post:
       operationId: access/check-access
+      x-studio: true
       summary: Can this account do this, and which statement decided it
       description: Needs `view` on `access`.
       security:
@@ -998,6 +1008,453 @@ paths:
           description: Forbidden
         '404':
           description: This app has no access model.
+      tags:
+        - Access
+
+  # RFC 0124 — people, invitations, suspend and history. `x-studio: true` operations also open to a
+  # Sapilon-signed Studio token (`Users → People`); from an account they need `view` / `edit` on `access`.
+  /access/studio:
+    get:
+      operationId: access/get-access-studio
+      x-studio: true
+      summary: The Studio handshake
+      description: Answers only a Sapilon Studio token — 403 for an account, 404 where the app has no access model.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - version
+                properties:
+                  version:
+                    type: integer
+        '403':
+          description: Not a Studio token.
+        '404':
+          description: This app has no access model.
+      tags:
+        - Access
+
+  /access/people:
+    get:
+      operationId: access/list-access-people
+      x-studio: true
+      summary: Everyone who can sign in — accounts and open invitations
+      description: Needs `view` on `access`. Newest first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Matches name and email.
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - active
+              - invited
+              - expired
+              - suspended
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - people
+                  - counts
+                  - nextCursor
+                properties:
+                  people:
+                    type: array
+                    items: &accessPerson
+                      type: object
+                      required:
+                        - id
+                        - kind
+                        - email
+                        - name
+                        - roles
+                        - status
+                        - joinedAt
+                        - lastSignInAt
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          description: The account id, or the invitation id while invited.
+                        kind:
+                          type: string
+                          enum:
+                            - account
+                            - invitation
+                        email:
+                          type: string
+                        name:
+                          type: string
+                          nullable: true
+                        roles:
+                          type: array
+                          items:
+                            type: string
+                          description: Role keys. `user` is implied and not listed.
+                        status:
+                          type: string
+                          enum:
+                            - active
+                            - invited
+                            - expired
+                            - suspended
+                        joinedAt:
+                          type: string
+                          format: date-time
+                          nullable: true
+                        lastSignInAt:
+                          type: string
+                          format: date-time
+                          nullable: true
+                  counts:
+                    type: object
+                    required:
+                      - total
+                      - active
+                      - invited
+                      - expired
+                      - suspended
+                    properties:
+                      total:
+                        type: integer
+                      active:
+                        type: integer
+                      invited:
+                        type: integer
+                      expired:
+                        type: integer
+                      suspended:
+                        type: integer
+                  nextCursor:
+                    type: string
+                    nullable: true
+        '403':
+          description: Forbidden
+        '404':
+          description: This app has no access model.
+      tags:
+        - Access
+
+  /access/people/{id}:
+    get:
+      operationId: access/get-access-person
+      x-studio: true
+      summary: One person, with their exceptions and recent history
+      description: Needs `view` on `access`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - person
+                  - statements
+                  - history
+                properties:
+                  person: *accessPerson
+                  statements: *accessStatements
+                  history:
+                    type: array
+                    description: The last 20 audit entries about this person, newest first.
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - at
+                        - actorType
+                        - actor
+                        - action
+                      properties:
+                        id:
+                          type: string
+                        at:
+                          type: string
+                          format: date-time
+                        actorType:
+                          type: string
+                          enum:
+                            - account
+                            - studio
+                        actor:
+                          type: string
+                          description: Who did it — a name or email, or the Sapilon account's email for a Studio actor.
+                        action:
+                          type: string
+                        detail:
+                          type: object
+                          nullable: true
+                          additionalProperties: true
+        '403':
+          description: Forbidden
+        '404':
+          description: No such person, or this app has no access model.
+      tags:
+        - Access
+
+  /access/people/{id}/roles:
+    put:
+      operationId: access/put-access-person-roles
+      x-studio: true
+      summary: Replace the roles a person holds
+      description: >-
+        Needs `edit` on `access`. For an account this replaces its whole membership; for an open
+        invitation it sets the role they will join with (at most one). The last admin can't leave
+        `admin`, and a role that denies something can't reach an admin — 409.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roleKeys
+              properties:
+                roleKeys:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: string
+                    maxLength: 100
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema: *accessPerson
+        '400':
+          description: A role does not exist.
+        '403':
+          description: Forbidden
+        '404':
+          description: No such person, or this app has no access model.
+        '409':
+          description: A guardrail refused the change.
+      tags:
+        - Access
+
+  /access/people/{id}/suspend:
+    post:
+      operationId: access/suspend-access-person
+      x-studio: true
+      summary: Suspend a person
+      description: >-
+        Needs `edit` on `access`. They can't sign in again and lose access within 30 seconds; their
+        roles are kept. The last active admin can't be suspended — 409.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema: *accessPerson
+        '403':
+          description: Forbidden
+        '404':
+          description: No such account, or this app has no access model.
+        '409':
+          description: A guardrail refused the change.
+        '502':
+          description: The sign-in service could not be reached.
+      tags:
+        - Access
+
+  /access/people/{id}/restore:
+    post:
+      operationId: access/restore-access-person
+      x-studio: true
+      summary: Restore a suspended person
+      description: Needs `edit` on `access`. They get back exactly the roles and exceptions they had.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema: *accessPerson
+        '403':
+          description: Forbidden
+        '404':
+          description: No such account, or this app has no access model.
+        '502':
+          description: The sign-in service could not be reached.
+      tags:
+        - Access
+
+  /access/invitations:
+    post:
+      operationId: access/create-access-invitation
+      x-studio: true
+      summary: Invite someone, in a role
+      description: >-
+        Needs `edit` on `access`. Sends the sign-in email (where the app has a user pool) and
+        creates the account in `roleKey` on their first sign-in. 409 when the address already has
+        an account or an open invitation.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                name:
+                  type: string
+                  maxLength: 200
+                roleKey:
+                  type: string
+                  maxLength: 100
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema: *accessPerson
+        '400':
+          description: Not an email address, or no such role.
+        '403':
+          description: Forbidden
+        '404':
+          description: This app has no access model.
+        '409':
+          description: Already in the app, or already invited.
+        '502':
+          description: The invitation email could not be sent.
+      tags:
+        - Access
+
+  /access/invitations/{id}/resend:
+    post:
+      operationId: access/resend-access-invitation
+      x-studio: true
+      summary: Send an invitation again
+      description: Needs `edit` on `access`. Starts its seven days again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema: *accessPerson
+        '403':
+          description: Forbidden
+        '404':
+          description: No such open invitation, or this app has no access model.
+        '502':
+          description: The invitation email could not be sent.
+      tags:
+        - Access
+
+  /access/invitations/{id}:
+    delete:
+      operationId: access/revoke-access-invitation
+      x-studio: true
+      summary: Revoke an invitation
+      description: Needs `edit` on `access`. The address can be invited again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Revoked
+        '403':
+          description: Forbidden
+        '404':
+          description: No such open invitation, or this app has no access model.
       tags:
         - Access
 

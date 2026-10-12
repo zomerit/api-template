@@ -3,7 +3,7 @@ import { coerceParamValue, createOperationMatcher, type OperationMatch } from '@
 import express, { Request, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
 import { logger } from './logger'
-import { AccessDeniedError } from '@internal/features/access/errors'
+import { AccessDeniedError, AccountSuspendedError } from '@internal/features/access/errors'
 import { reportServerError } from './monitor-reporter'
 
 /**
@@ -45,6 +45,7 @@ export function createRouter(openapi: OpenAPI.Document) {
         query: req.query,
         headers: req.headers,
         user: req.user,
+        studio: req.studio,
         params: { ...req.params, ...queryParams, ...pathParams },
       }
 
@@ -90,6 +91,11 @@ export function createRouter(openapi: OpenAPI.Document) {
         if (!res.headersSent) {
           res.status(HttpStatus.FORBIDDEN).json({ error: 'Forbidden', action: error.action, resource: error.resource })
         }
+        return
+      }
+      // Sign-in or refresh met a suspended account (RFC 0124 §8.3).
+      if (error instanceof AccountSuspendedError) {
+        if (!res.headersSent) res.status(HttpStatus.FORBIDDEN).send('This account is suspended')
         return
       }
       logger.error('Router error:', error)

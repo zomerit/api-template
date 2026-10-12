@@ -13,10 +13,14 @@
 //   notification tables predate this track: they are in every app's migration history and stay
 //   re-exported there.)
 export {
+  accessAudit,
+  accessInvitations,
+  accessPeople,
   accessRoleMembers,
   accessRoles,
   accessSource,
   accessStatements,
+  type AccessInvitationRow,
   type AccessRoleRow,
   type AccessStatementRow,
 } from '../features/access/schema'
