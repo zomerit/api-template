@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.112",
+  "released": "2026-10-12",
+  "impact": "internal",
+  "title": "Safer speech transcription URLs",
+  "summary": "The speech-to-text feature now enforces stricter handling of transcription links, requiring them to be used within 30 seconds and kept confidential.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Transcription links now expire quickly and must be treated as secrets"
+    }
+  ],
+  "breaking": []
+}
