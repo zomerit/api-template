@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.113",
+  "released": "2026-10-12",
+  "impact": "internal",
+  "title": "Access rules work in production",
+  "summary": "The app's access configuration is now correctly bundled at build time so it works as expected when deployed to a server.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Access rules now apply correctly in deployed environments, not just during development."
+    }
+  ],
+  "breaking": []
+}
