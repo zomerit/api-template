@@ -32,6 +32,15 @@ import put_access_role_members from '../_internal/features/access/put-access-rol
 import get_access_account_statements from '../_internal/features/access/get-access-account-statements'
 import put_access_account_statements from '../_internal/features/access/put-access-account-statements'
 import check_access from '../_internal/features/access/check-access'
+import get_access_studio from '../_internal/features/access/get-access-studio'
+import list_access_people from '../_internal/features/access/list-access-people'
+import get_access_person from '../_internal/features/access/get-access-person'
+import put_access_person_roles from '../_internal/features/access/put-access-person-roles'
+import suspend_access_person from '../_internal/features/access/suspend-access-person'
+import restore_access_person from '../_internal/features/access/restore-access-person'
+import create_access_invitation from '../_internal/features/access/create-access-invitation'
+import resend_access_invitation from '../_internal/features/access/resend-access-invitation'
+import revoke_access_invitation from '../_internal/features/access/revoke-access-invitation'
 import create_file_upload from '../features/files/create-file-upload'
 import complete_file_upload from '../features/files/complete-file-upload'
 import get_file_urls from '../features/files/get-file-urls'
@@ -66,6 +75,15 @@ export const handlers = {
   'access/get-access-account-statements': get_access_account_statements,
   'access/put-access-account-statements': put_access_account_statements,
   'access/check-access': check_access,
+  'access/get-access-studio': get_access_studio,
+  'access/list-access-people': list_access_people,
+  'access/get-access-person': get_access_person,
+  'access/put-access-person-roles': put_access_person_roles,
+  'access/suspend-access-person': suspend_access_person,
+  'access/restore-access-person': restore_access_person,
+  'access/create-access-invitation': create_access_invitation,
+  'access/resend-access-invitation': resend_access_invitation,
+  'access/revoke-access-invitation': revoke_access_invitation,
   'files/create-file-upload': create_file_upload,
   'files/complete-file-upload': complete_file_upload,
   'files/get-file-urls': get_file_urls,

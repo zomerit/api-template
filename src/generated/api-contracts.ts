@@ -180,6 +180,8 @@ export type TestAccountsDto = {
     lastName?: string | null
     /** Names of the roles the account is in (empty without the access model). */
     roles?: string[]
+    /** Absent for an ordinary account. A suspended account can't sign in; an invited one has an open invitation and no account yet. */
+    status?: 'suspended' | 'invited'
   }[]
   /** The roles a new test user can be created into. */
   roleChoices?: {
@@ -501,6 +503,209 @@ export type CheckAccessDto = {
   }
 }
 export type CheckAccessResponse = CheckAccessDto | HttpResponse
+
+export type GetAccessStudioRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetAccessStudioDto = {
+  version: number
+}
+export type GetAccessStudioResponse = GetAccessStudioDto | HttpResponse
+
+export type ListAccessPeopleRequest = HttpRequest & {
+  params: {
+    q?: string
+    role?: string
+    status?: string
+    cursor?: string
+    limit?: number
+  }
+  body: never
+}
+
+export type ListAccessPeopleDto = {
+  people: {
+    /** The account id, or the invitation id while invited. */
+    id: string
+    kind: 'account' | 'invitation'
+    email: string
+    name: string | null
+    /** Role keys. `user` is implied and not listed. */
+    roles: string[]
+    status: 'active' | 'invited' | 'expired' | 'suspended'
+    joinedAt: string | null
+    lastSignInAt: string | null
+  }[]
+  counts: {
+    total: number
+    active: number
+    invited: number
+    expired: number
+    suspended: number
+  }
+  nextCursor: string | null
+}
+export type ListAccessPeopleResponse = ListAccessPeopleDto | HttpResponse
+
+export type GetAccessPersonRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: never
+}
+
+export type GetAccessPersonDto = {
+  person: {
+    /** The account id, or the invitation id while invited. */
+    id: string
+    kind: 'account' | 'invitation'
+    email: string
+    name: string | null
+    /** Role keys. `user` is implied and not listed. */
+    roles: string[]
+    status: 'active' | 'invited' | 'expired' | 'suspended'
+    joinedAt: string | null
+    lastSignInAt: string | null
+  }
+  statements: {
+    effect: 'allow' | 'deny'
+    permission?: string
+    action?: string
+    resource?: string
+  }[]
+  /** The last 20 audit entries about this person, newest first. */
+  history: {
+    id: string
+    at: string
+    actorType: 'account' | 'studio'
+    /** Who did it — a name or email, or the Sapilon account's email for a Studio actor. */
+    actor: string
+    action: string
+    detail?: unknown | null
+  }[]
+}
+export type GetAccessPersonResponse = GetAccessPersonDto | HttpResponse
+
+export type PutAccessPersonRolesRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: {
+    roleKeys: string[]
+  }
+}
+
+export type PutAccessPersonRolesDto = {
+  /** The account id, or the invitation id while invited. */
+  id: string
+  kind: 'account' | 'invitation'
+  email: string
+  name: string | null
+  /** Role keys. `user` is implied and not listed. */
+  roles: string[]
+  status: 'active' | 'invited' | 'expired' | 'suspended'
+  joinedAt: string | null
+  lastSignInAt: string | null
+}
+export type PutAccessPersonRolesResponse = PutAccessPersonRolesDto | HttpResponse
+
+export type SuspendAccessPersonRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type SuspendAccessPersonDto = {
+  /** The account id, or the invitation id while invited. */
+  id: string
+  kind: 'account' | 'invitation'
+  email: string
+  name: string | null
+  /** Role keys. `user` is implied and not listed. */
+  roles: string[]
+  status: 'active' | 'invited' | 'expired' | 'suspended'
+  joinedAt: string | null
+  lastSignInAt: string | null
+}
+export type SuspendAccessPersonResponse = SuspendAccessPersonDto | HttpResponse
+
+export type RestoreAccessPersonRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type RestoreAccessPersonDto = {
+  /** The account id, or the invitation id while invited. */
+  id: string
+  kind: 'account' | 'invitation'
+  email: string
+  name: string | null
+  /** Role keys. `user` is implied and not listed. */
+  roles: string[]
+  status: 'active' | 'invited' | 'expired' | 'suspended'
+  joinedAt: string | null
+  lastSignInAt: string | null
+}
+export type RestoreAccessPersonResponse = RestoreAccessPersonDto | HttpResponse
+
+export type CreateAccessInvitationRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+    name?: string
+    roleKey?: string
+  }
+}
+
+export type CreateAccessInvitationDto = {
+  /** The account id, or the invitation id while invited. */
+  id: string
+  kind: 'account' | 'invitation'
+  email: string
+  name: string | null
+  /** Role keys. `user` is implied and not listed. */
+  roles: string[]
+  status: 'active' | 'invited' | 'expired' | 'suspended'
+  joinedAt: string | null
+  lastSignInAt: string | null
+}
+export type CreateAccessInvitationResponse = CreateAccessInvitationDto | HttpResponse
+
+export type ResendAccessInvitationRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type ResendAccessInvitationDto = {
+  /** The account id, or the invitation id while invited. */
+  id: string
+  kind: 'account' | 'invitation'
+  email: string
+  name: string | null
+  /** Role keys. `user` is implied and not listed. */
+  roles: string[]
+  status: 'active' | 'invited' | 'expired' | 'suspended'
+  joinedAt: string | null
+  lastSignInAt: string | null
+}
+export type ResendAccessInvitationResponse = ResendAccessInvitationDto | HttpResponse
+
+export type RevokeAccessInvitationRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type RevokeAccessInvitationDto = unknown
+export type RevokeAccessInvitationResponse = RevokeAccessInvitationDto | HttpResponse
 
 export type CreateFileUploadRequest = HttpRequest & {
   params: never
