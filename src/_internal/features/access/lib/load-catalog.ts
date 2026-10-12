@@ -53,12 +53,35 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const pointer = (...parts: (string | number)[]) => parts.map((part) => `/${part}`).join('')
 
-export function loadAccess(path = 'src/access.json'): AccessDeclaration | null {
-  const file = resolve(path)
-  if (!existsSync(file)) return null
+declare const __ACCESS_JSON__: string
+
+/**
+ * `src/access.json` as tsup baked it into the bundle (`''` when the app had none) — a deployed
+ * server ships only `dist/`, so the file on disk is never there. `undefined` under tsx (dev, tests),
+ * where the identifier is not defined and the file is read instead.
+ */
+function bakedAccess(): string | undefined {
+  try {
+    return __ACCESS_JSON__
+  } catch {
+    return undefined
+  }
+}
+
+export function loadAccess(path?: string): AccessDeclaration | null {
+  const baked = path === undefined ? bakedAccess() : undefined
+  let text: string
+  if (baked !== undefined) {
+    if (!baked) return null
+    text = baked
+  } else {
+    const file = resolve(path ?? 'src/access.json')
+    if (!existsSync(file)) return null
+    text = readFileSync(file, 'utf8')
+  }
   let raw: unknown
   try {
-    raw = JSON.parse(readFileSync(file, 'utf8'))
+    raw = JSON.parse(text)
   } catch (error) {
     throw new AccessConfigError(`is not valid JSON (${(error as Error).message})`, '')
   }

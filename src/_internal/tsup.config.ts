@@ -58,5 +58,7 @@ export default defineConfig({
     // package.json's `version` is never bumped, so it would say nothing about what is running.
     __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
     __COMMIT_HASH__: JSON.stringify(commitHash()),
+    // The access model (RFC 0112) reads this, not the file: the deployed server has `dist/`, not `src/`.
+    __ACCESS_JSON__: JSON.stringify(existsSync('src/access.json') ? readFileSync('src/access.json', 'utf8') : ''),
   },
 })
