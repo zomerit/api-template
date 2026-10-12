@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.109",
+  "released": "2026-10-12",
+  "impact": "internal",
+  "title": "People management foundation added",
+  "summary": "This update adds the underlying support needed for managing app users — including inviting, suspending, and assigning roles — and improves how suspended accounts are handled.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Suspended accounts are now properly blocked with a clear error response"
+    },
+    {
+      "kind": "improvement",
+      "text": "User management features now have the required backend connection in place"
+    }
+  ],
+  "breaking": []
+}
