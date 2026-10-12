@@ -162,7 +162,7 @@ To call an AI model (Claude or OpenAI), use **`_internal/features/ai`** — neve
 - **Tools work, and the app runs the loop.** On `stop_reason: 'tool_use'`, run the tools yourself and
   call again with the `tool_result` blocks. Not streamed: `stream: true` is refused.
 - **Speech:** `ai.speech.transcribeUrl({ languageOptions, endUserRef })` returns a presigned Amazon
-  Transcribe streaming URL the browser streams the microphone to (16 kHz PCM, five minutes);
+  Transcribe streaming URL the browser streams the microphone to (16 kHz PCM; open it within 30 seconds, never log it);
   `ai.speech.synthesize(text, { languageCode, endUserRef })` returns base64 MP3 from a neural voice.
   Same budget and errors; the web side records and plays with `@internal/lib/audio`.
 - **`ai.isConfigured()`** before you rely on it; where there is no key (a fresh checkout) `client()`
