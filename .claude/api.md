@@ -194,7 +194,9 @@ and any matching deny wins.**
   that make sense for it), `permissions` (named bundles for a checklist), `roles` and `defaultRole`.
   Add a resource or action when you build the feature that needs it; the file is validated at boot and
   an invalid one stops the api, naming the line. Never edit `roles` to give a person access — that is
-  data (the Roles section of the Authentication page, or the app's own Access screen).
+  data (Users → Roles in the Studio, or the app's own Access screen).
+- **People are invited, suspended and given roles through the access plugin** (`/access/people`,
+  `/access/invitations`); never call the sign-in service (Cognito) or write `access_*` tables yourself.
 - **Guard routes with `x-access`** in the feature's `openapi.yaml`; `{param}`s in the resource are
   filled from the path, and an unauthorised caller gets a 403. Use it instead of `x-roles`:
 
