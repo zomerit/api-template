@@ -8,27 +8,6 @@
       "when": 1781384521834,
       "tag": "0000_flaky_elektra",
       "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1784107113385,
-      "tag": "0002_perpetual_bloodstrike",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1788533540086,
-      "tag": "0003_drop_files_owner_fk",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1790845256830,
-      "tag": "0004_notifications",
-      "breakpoints": true
     }
   ]
 }

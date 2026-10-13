@@ -1,4 +1,5 @@
 import { bindFile, deleteFile, getFile } from '@internal/features/files'
+import { isServiceOn } from '@internal/features/services'
 import { ACCOUNT_PHOTO_ENTITY, findAccountPhotos } from './find-account-photos'
 
 // Raster formats only: an SVG can carry script, and the local transport serves files from the
@@ -13,6 +14,9 @@ const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif
  * and another account's file get the same answer, so the call cannot probe for file ids.
  */
 export async function setAccountPhoto(accountId: string, fileId: string | null): Promise<string | null> {
+  // Without the Files service there is nowhere to keep a photo (RFC 0127 §10): removing one is a
+  // no-op, setting one is refused.
+  if (!isServiceOn('files')) return fileId ? 'Profile photos are not turned on for this app.' : null
   if (fileId) {
     const file = await getFile(fileId)
     if (!file || file.ownerId !== accountId || file.status !== 'ready') {

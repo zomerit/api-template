@@ -3,19 +3,10 @@
   "tables": {
     "accounts": {
       "class": "content",
-      "sensitive": ["email", "mobile"]
-    },
-    "files": {
-      "class": "content",
-      "storage": "files",
-      "sensitive": ["owner_id"]
-    },
-    "notification_devices": {
-      "class": "system"
-    },
-    "notification_deliveries": {
-      "class": "system",
-      "parent": "notification_devices"
+      "sensitive": [
+        "email",
+        "mobile"
+      ]
     },
     "access_roles": {
       "class": "reference"
@@ -26,7 +17,9 @@
     "access_role_members": {
       "class": "content",
       "parent": "access_roles",
-      "sensitive": ["member_id"]
+      "sensitive": [
+        "member_id"
+      ]
     }
   }
 }

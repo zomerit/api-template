@@ -1,5 +1,6 @@
 import { db } from '@/app'
-import { files } from '@internal/features/files'
+import { files } from '@internal/features/files/schema'
+import { isServiceOn } from '@internal/features/services'
 import { and, desc, eq } from 'drizzle-orm'
 
 /**
@@ -15,6 +16,8 @@ export const ACCOUNT_PHOTO_ENTITY = 'accounts.photo'
  * account's photo does not by itself prove the account put it there.
  */
 export async function findAccountPhotos(accountId: string): Promise<string[]> {
+  // Without the Files service there is no files table and no photo (RFC 0127 §10).
+  if (!isServiceOn('files')) return []
   const rows = await db
     .select({ id: files.id })
     .from(files)

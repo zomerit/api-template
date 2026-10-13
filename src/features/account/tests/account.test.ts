@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 // Contract tests for the Account feature — `GET/PATCH /account`, and the profile photo it keeps
@@ -16,6 +17,18 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64'
 )
+
+// The photo goes through the Files service (RFC 0127): with it off there is no photo to test, and
+// a photo update is refused. `src/services.json` is the file the api itself reads; no file = legacy = on.
+function filesOn(): boolean {
+  try {
+    const { services } = JSON.parse(readFileSync('src/services.json', 'utf8')) as { services?: string[] }
+    return !!services?.includes('files')
+  } catch {
+    return true
+  }
+}
+const FILES_ON = filesOn()
 
 type Client = (method: string, path: string, body?: unknown) => Promise<{ status: number; data: any }>
 
@@ -102,7 +115,16 @@ describe('Account API', () => {
     })
   })
 
-  describe('profile photo', () => {
+  describe.skipIf(FILES_ON)('profile photo with Files off', () => {
+    it('refuses a photo and still reads and removes none', async () => {
+      const a = await signIn()
+      expect((await a('PATCH', '/account', { photoFileId: '00000000-0000-7000-8000-000000000000' })).status).toBe(400)
+      expect((await a('PATCH', '/account', { photoFileId: null })).status).toBe(200)
+      expect((await a('GET', '/account')).data.photoUrl).toBeNull()
+    })
+  })
+
+  describe.skipIf(!FILES_ON)('profile photo', () => {
     it('sets a photo, serves it, and deletes it when replaced', async () => {
       const a = await signIn()
       const first = await upload(a, PNG, 'me.png', 'image/png')
