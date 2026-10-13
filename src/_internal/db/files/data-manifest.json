@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "tables": {
+    "files": {
+      "class": "content",
+      "storage": "files",
+      "sensitive": ["owner_id"]
+    }
+  }
+}

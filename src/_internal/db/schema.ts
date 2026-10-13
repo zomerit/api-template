@@ -9,9 +9,10 @@
 //   tables (they run after), never the other way round.
 // - It is never edited once released: add the next number.
 // - Its tables are exported here and NOT re-exported from the app's `src/db/schema.ts`, so
-//   `db:generate` never writes a copy of them into the app's own migrations. (The file and
-//   notification tables predate this track: they are in every app's migration history and stay
-//   re-exported there.)
+//   `db:generate` never writes a copy of them into the app's own migrations.
+// - A service's tables (Files, Notifications; RFC 0127) ship in `<service>/NNNN_*.sql` beside this
+//   file, applied only while `src/services.json` lists the service. Their schemas are registered on
+//   `db` (`app/db.ts`) and pushed by `db:deploy` only while the service is on.
 export {
   accessAudit,
   accessInvitations,

@@ -3,11 +3,15 @@ import * as appSchema from '@/db/schema'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import * as platformSchema from '../db/schema'
+import * as filesSchema from '../features/files/schema'
+import * as notificationsSchema from '../features/notifications/schema'
 import { logger } from './logger'
 
 // The app's tables plus the platform track's (`_internal/db/schema.ts`), which the app's schema
-// does not re-export.
-const schema = { ...appSchema, ...platformSchema }
+// does not re-export, plus every service's (RFC 0127) — on or off, so `db.query.files` type-checks in
+// every project. A query against a table of a service that is off fails at runtime; the plugin's
+// own `requireService` has already thrown by then.
+const schema = { ...appSchema, ...platformSchema, ...filesSchema, ...notificationsSchema }
 
 export type Db = NodePgDatabase<typeof schema>
 

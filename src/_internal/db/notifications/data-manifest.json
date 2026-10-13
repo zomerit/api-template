@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "tables": {
+    "notification_devices": {
+      "class": "system"
+    },
+    "notification_deliveries": {
+      "class": "system",
+      "parent": "notification_devices"
+    }
+  }
+}
