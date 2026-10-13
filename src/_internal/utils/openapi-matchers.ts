@@ -86,7 +86,7 @@ export function createOperationMatcher(openapi: OpenAPI.Document): OperationMatc
               apiPath,
               operationId: operation.operationId,
               operation,
-              matcher: match<Record<string, string>>(apiPath.replace(/{([^}]+)}/g, ':$1')), // OpenAPI path → Express path
+              matcher: match<Record<string, string>>(apiPath.replace(/\{([^{}]+)\}/g, ':$1')), // OpenAPI path → Express path
               paramTypes,
             }
           } catch (error) {

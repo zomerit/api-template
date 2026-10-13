@@ -110,22 +110,23 @@ async function loadSpec(yamlPath: string): Promise<{
   const spec = { ...main }
   delete spec['x-include']
 
-  for (const inc of includes) {
-    if (inc.paths) spec.paths = { ...(spec.paths ?? {}), ...inc.paths }
-    if (inc.components) spec.components = deepMerge(spec.components ?? {}, inc.components)
-    if (inc.tags) {
-      const tagMap = new Map((spec.tags ?? []).map((t: SpecNode) => [t.name ?? t, t]))
-      for (const t of inc.tags) tagMap.set(t.name ?? t, t)
-      spec.tags = [...tagMap.values()]
-    }
-    if (inc.servers) {
-      const srvMap = new Map((spec.servers ?? []).map((s: SpecNode) => [s.url ?? s, s]))
-      for (const s of inc.servers) srvMap.set(s.url ?? s, s)
-      spec.servers = [...srvMap.values()]
-    }
-  }
+  for (const inc of includes) mergeInclude(spec, inc)
 
   return { spec, operationSourceMap }
+}
+
+function mergeInclude(spec: SpecNode, inc: SpecNode) {
+  if (inc.paths) spec.paths = { ...(spec.paths ?? {}), ...inc.paths }
+  if (inc.components) spec.components = deepMerge(spec.components ?? {}, inc.components)
+  if (inc.tags) spec.tags = mergeBy(spec.tags, inc.tags, (t) => t.name ?? t)
+  if (inc.servers) spec.servers = mergeBy(spec.servers, inc.servers, (s) => s.url ?? s)
+}
+
+/** `list` with `added` merged in, a later entry replacing an earlier one with the same key. */
+function mergeBy(list: SpecNode[] | undefined, added: SpecNode[], key: (item: SpecNode) => unknown): SpecNode[] {
+  const byKey = new Map((list ?? []).map((item) => [key(item), item]))
+  for (const item of added) byKey.set(key(item), item)
+  return [...byKey.values()]
 }
 
 // ─── Schema → TypeScript helpers ──────────────────────────────────────────────
@@ -144,19 +145,9 @@ function schemaToType(
   resolveRef?: (ref: string) => SpecNode,
   preserveRefs = false
 ): string {
-  const pad = '  '.repeat(indent)
   if (!schema) return 'unknown'
 
-  if (schema.$ref) {
-    if (preserveRefs && schema.$ref.startsWith('#/components/schemas/')) {
-      return schema.$ref.slice('#/components/schemas/'.length)
-    }
-    if (resolveRef) {
-      const resolved = resolveRef(schema.$ref)
-      if (resolved) return schemaToType(resolved, indent, resolveRef, preserveRefs)
-    }
-    return 'unknown'
-  }
+  if (schema.$ref) return refType(schema.$ref, indent, resolveRef, preserveRefs)
 
   // A lone `allOf` wraps a `$ref` so the property can also carry `nullable` (OpenAPI 3.0 ignores
   // siblings of a bare `$ref`); it is that ref's type.
@@ -164,19 +155,7 @@ function schemaToType(
     return schemaToType(schema.allOf[0], indent, resolveRef, preserveRefs)
   }
 
-  if (schema.type === 'object' && schema.properties) {
-    const required: string[] = schema.required ?? []
-    const props = Object.entries<SpecNode>(schema.properties)
-      .map(([key, val]) => {
-        const t = schemaToType(val, indent + 1, resolveRef, preserveRefs)
-        const opt = required.includes(key) ? '' : '?'
-        const nullable = val.nullable ? ' | null' : ''
-        const comment = val.description ? `${pad}  /** ${val.description} */\n` : ''
-        return `${comment}${pad}  ${key}${opt}: ${t}${nullable};`
-      })
-      .join('\n')
-    return `{\n${props}\n${pad}}`
-  }
+  if (schema.type === 'object' && schema.properties) return objectType(schema, indent, resolveRef, preserveRefs)
 
   if (schema.type === 'array' && schema.items) {
     const item = schemaToType(schema.items, indent, resolveRef, preserveRefs)
@@ -189,6 +168,39 @@ function schemaToType(
   }
 
   return mapPrimitive(schema)
+}
+
+function refType(
+  ref: string,
+  indent: number,
+  resolveRef: ((ref: string) => SpecNode) | undefined,
+  preserveRefs: boolean
+): string {
+  if (preserveRefs && ref.startsWith('#/components/schemas/')) {
+    return ref.slice('#/components/schemas/'.length)
+  }
+  const resolved = resolveRef?.(ref)
+  return resolved ? schemaToType(resolved, indent, resolveRef, preserveRefs) : 'unknown'
+}
+
+function objectType(
+  schema: SpecNode,
+  indent: number,
+  resolveRef: ((ref: string) => SpecNode) | undefined,
+  preserveRefs: boolean
+): string {
+  const pad = '  '.repeat(indent)
+  const required: string[] = schema.required ?? []
+  const props = Object.entries<SpecNode>(schema.properties)
+    .map(([key, val]) => {
+      const t = schemaToType(val, indent + 1, resolveRef, preserveRefs)
+      const opt = required.includes(key) ? '' : '?'
+      const nullable = val.nullable ? ' | null' : ''
+      const comment = val.description ? `${pad}  /** ${val.description} */\n` : ''
+      return `${comment}${pad}  ${key}${opt}: ${t}${nullable};`
+    })
+    .join('\n')
+  return `{\n${props}\n${pad}}`
 }
 
 function toPascalCase(name: string): string {
@@ -221,57 +233,15 @@ async function generateApiContracts(openapi: SpecNode) {
   }
 
   for (const [name, def] of Object.entries<SpecNode>(openapi.components?.schemas ?? {})) {
-    if (def.enum) {
-      lines.push(`export type ${name} = ${def.enum.map((v: SpecNode) => `'${v}'`).join(' | ')}`, '')
-    } else {
-      lines.push(`export type ${name} = ${schemaToType(def, 0, resolveRef, false)}`, '')
-    }
+    const type = def.enum ? enumType(def.enum) : schemaToType(def, 0, resolveRef, false)
+    lines.push(`export type ${name} = ${type}`, '')
   }
 
   for (const methods of Object.values<SpecNode>(openapi.paths ?? {})) {
     for (const [method, def] of Object.entries<SpecNode>(methods)) {
-      const { operationId, parameters = [], requestBody, responses = {} } = def
-      if (!operationId) continue
-
-      const base = toPascalCase(operationId.split('/').pop()!)
-
-      lines.push(`export type ${base}Request = HttpRequest & {`)
-      if (parameters.length) {
-        lines.push('  params: {')
-        for (const p of parameters) {
-          if (p.in === 'path' || p.in === 'query') {
-            const t = mapPrimitive(p.schema)
-            const opt = p.required ? '' : '?'
-            lines.push(`    ${p.name}${opt}: ${t};`)
-          }
-        }
-        lines.push('  }')
-      } else {
-        lines.push('  params: never')
-      }
-
-      if (method === 'get' && !requestBody) {
-        lines.push('  body: never')
-      } else if (requestBody) {
-        const schema = requestBody.content?.['application/json']?.schema
-        lines.push(`  body: ${schema ? schemaToType(schema, 2, resolveRef) : 'unknown'}`)
-      } else {
-        lines.push('  body: unknown')
-      }
-      lines.push('}', '')
-
-      const successCode = Object.keys(responses).find((c) => c.startsWith('2'))
-      const successSchema = successCode ? responses[successCode]?.content?.['application/json']?.schema : undefined
-
-      if (successSchema?.type === 'array' && successSchema.items) {
-        const itemType = schemaToType(successSchema.items, 0, resolveRef, true)
-        lines.push(`export type ${base}Dto = ${itemType}`)
-        lines.push(`export type ${base}Response = ${base}Dto[] | HttpResponse`, '')
-      } else {
-        const dtoType = successSchema ? schemaToType(successSchema, 0, resolveRef, true) : 'unknown'
-        lines.push(`export type ${base}Dto = ${dtoType}`)
-        lines.push(`export type ${base}Response = ${base}Dto | HttpResponse`, '')
-      }
+      if (!def.operationId) continue
+      const base = toPascalCase(def.operationId.split('/').pop()!)
+      lines.push(...requestTypeLines(base, method, def, resolveRef), ...responseTypeLines(base, def, resolveRef))
     }
   }
 
@@ -279,6 +249,42 @@ async function generateApiContracts(openapi: SpecNode) {
   await fs.writeFile(file, TAG + lines.join('\n'), 'utf8')
   prettier(file)
   console.log('  ✓ api-contracts.ts')
+}
+
+const enumType = (values: SpecNode[]) => values.map((v) => `'${v}'`).join(' | ')
+
+function requestTypeLines(base: string, method: string, def: SpecNode, resolveRef: (ref: string) => SpecNode): string[] {
+  const { parameters = [], requestBody } = def
+  const lines = [`export type ${base}Request = HttpRequest & {`, ...paramsLines(parameters)]
+  if (requestBody) {
+    const schema = requestBody.content?.['application/json']?.schema
+    lines.push(`  body: ${schema ? schemaToType(schema, 2, resolveRef) : 'unknown'}`)
+  } else {
+    lines.push(method === 'get' ? '  body: never' : '  body: unknown')
+  }
+  lines.push('}', '')
+  return lines
+}
+
+function paramsLines(parameters: SpecNode[]): string[] {
+  if (!parameters.length) return ['  params: never']
+  const fields = parameters
+    .filter((p) => p.in === 'path' || p.in === 'query')
+    .map((p) => `    ${p.name}${p.required ? '' : '?'}: ${mapPrimitive(p.schema)};`)
+  return ['  params: {', ...fields, '  }']
+}
+
+function responseTypeLines(base: string, def: SpecNode, resolveRef: (ref: string) => SpecNode): string[] {
+  const responses = def.responses ?? {}
+  const successCode = Object.keys(responses).find((c) => c.startsWith('2'))
+  const successSchema = successCode ? responses[successCode]?.content?.['application/json']?.schema : undefined
+
+  if (successSchema?.type === 'array' && successSchema.items) {
+    const itemType = schemaToType(successSchema.items, 0, resolveRef, true)
+    return [`export type ${base}Dto = ${itemType}`, `export type ${base}Response = ${base}Dto[] | HttpResponse`, '']
+  }
+  const dtoType = successSchema ? schemaToType(successSchema, 0, resolveRef, true) : 'unknown'
+  return [`export type ${base}Dto = ${dtoType}`, `export type ${base}Response = ${base}Dto | HttpResponse`, '']
 }
 
 async function generateOperationHandlers(openapi: SpecNode, operationSourceMap: Map<string, string>) {

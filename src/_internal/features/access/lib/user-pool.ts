@@ -28,6 +28,8 @@ export type UserPool = {
   remove(email: string): Promise<void>
   disable(email: string): Promise<void>
   enable(email: string): Promise<void>
+  /** Removes a user whatever their state (a deleted account). Unknown user is not an error. */
+  deleteUser(email: string): Promise<void>
 }
 
 async function call(action: string, email: string, run: (id: string) => Promise<unknown>): Promise<void> {
@@ -97,6 +99,12 @@ export const userPool: UserPool = {
     await call('enable', email, async (UserPoolId) => {
       const sdk = await import('@aws-sdk/client-cognito-identity-provider')
       await (await client()).send(new sdk.AdminEnableUserCommand({ UserPoolId, Username: email }))
+    })
+  },
+  async deleteUser(email) {
+    await call('delete', email, async (UserPoolId) => {
+      const sdk = await import('@aws-sdk/client-cognito-identity-provider')
+      await (await client()).send(new sdk.AdminDeleteUserCommand({ UserPoolId, Username: email }))
     })
   },
 }

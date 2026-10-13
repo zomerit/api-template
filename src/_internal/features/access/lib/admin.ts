@@ -3,7 +3,7 @@ import { HttpResponse, HttpStatus } from '@/generated'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { accessRoleMembers, accessRoles, accessStatements, type AccessRoleRow } from '../schema'
 import { canAccount } from '../index'
-import { ACCESS_RESOURCE } from './load-catalog'
+import { ACCESS_RESOURCE, type AccessDeclaration } from './load-catalog'
 import { getDeclaration } from './state'
 
 // Shared by the admin API's handlers (RFC 0112 §8–9): the access gate, the role shape, statement
@@ -86,27 +86,32 @@ export async function roleDto(role: AccessRoleRow) {
 export function validateStatements(statements: StatementInput[]): string | null {
   const declaration = getDeclaration()!
   for (const statement of statements) {
-    const hasPermission = statement.permission !== undefined
-    const hasPair = statement.action !== undefined || statement.resource !== undefined
-    if (hasPermission === hasPair || (hasPair && (!statement.action || !statement.resource))) {
-      return 'A statement is either a permission or an action on a resource.'
-    }
-    if (hasPermission) {
-      if (!declaration.permissions[statement.permission!])
-        return `"${statement.permission}" is not a permission this app declares.`
-      continue
-    }
-    const { action, resource } = statement as { action: string; resource: string }
-    const type = resource.split('/')[0]
-    if (resource !== '*') {
-      const declared = declaration.resources[type]
-      if (!declared) return `"${type}" is not a resource this app declares.`
-      if (action !== '*' && !declared.actions.includes(action)) return `"${action}" is not an action on ${type}.`
-      if (/\*./.test(resource.replace(/\/\*$/, ''))) return `"*" may only be the last part of a resource.`
-    } else if (action !== '*' && !declaration.actions[action]) {
-      return `"${action}" is not an action this app declares.`
-    }
+    const error = statementError(statement, declaration)
+    if (error) return error
   }
+  return null
+}
+
+function statementError(statement: StatementInput, declaration: AccessDeclaration): string | null {
+  const hasPermission = statement.permission !== undefined
+  const hasPair = statement.action !== undefined || statement.resource !== undefined
+  if (hasPermission === hasPair || (hasPair && (!statement.action || !statement.resource))) {
+    return 'A statement is either a permission or an action on a resource.'
+  }
+  if (hasPermission) {
+    return declaration.permissions[statement.permission!]
+      ? null
+      : `"${statement.permission}" is not a permission this app declares.`
+  }
+  const { action, resource } = statement as { action: string; resource: string }
+  if (resource === '*') {
+    return action === '*' || declaration.actions[action] ? null : `"${action}" is not an action this app declares.`
+  }
+  const type = resource.split('/')[0]
+  const declared = declaration.resources[type]
+  if (!declared) return `"${type}" is not a resource this app declares.`
+  if (action !== '*' && !declared.actions.includes(action)) return `"${action}" is not an action on ${type}.`
+  if (/\*./.test(resource.replace(/\/\*$/, ''))) return `"*" may only be the last part of a resource.`
   return null
 }
 

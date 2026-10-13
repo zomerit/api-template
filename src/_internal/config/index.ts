@@ -1,4 +1,5 @@
 import { loadSsmParams } from '@internal/utils/load-ssm-params' // Import directly to avoid circular dependency
+import { trimTrailing } from '@internal/utils/trim-trailing'
 import {
   DEFAULT_REFRESH_TTL_SECONDS,
   DEFAULT_SESSION_TTL_SECONDS,
@@ -370,7 +371,7 @@ function parsePublicKeys(raw: string | undefined): Record<string, string> {
 function sapilonConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['sapilon'] {
   // `AI_SERVICE_KEY` (RFC 0049's name for the same key) stays readable for one release.
   const key = envVars.SAPILON_KEY || ssmParams[SSM_PARAM_SAPILON_KEY] || envVars.AI_SERVICE_KEY || ''
-  const apiUrl = (envVars.SAPILON_API_URL || 'https://web.sapilon.com').replace(/\/+$/, '')
+  const apiUrl = trimTrailing(envVars.SAPILON_API_URL || 'https://web.sapilon.com', '/')
   return { isConfigured: Boolean(key), key, apiUrl }
 }
 

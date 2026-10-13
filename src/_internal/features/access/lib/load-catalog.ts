@@ -92,22 +92,55 @@ export function loadAccess(path?: string): AccessDeclaration | null {
 export function parseAccess(raw: unknown): AccessDeclaration {
   if (!isObject(raw)) throw new AccessConfigError('must be a JSON object', '')
 
-  const section = (key: string): Record<string, unknown> => {
-    const value = raw[key] ?? {}
-    if (!isObject(value)) throw new AccessConfigError('must be an object', pointer(key))
-    return value
-  }
-  const keysOf = (key: string, value: Record<string, unknown>) => {
-    for (const k of Object.keys(value)) {
-      if (!KEBAB.test(k))
-        throw new AccessConfigError(`"${k}" must be kebab-case (lowercase letters, digits, hyphens)`, pointer(key, k))
-    }
-  }
+  const actions = parseActions(section(raw, 'actions'))
+  const resources = parseResources(section(raw, 'resources'), actions)
+  const checkPair = pairChecker(actions, resources)
+  const permissions = parsePermissions(section(raw, 'permissions'), checkPair)
+  const roles = parseRoles(section(raw, 'roles'), permissions, checkPair)
 
-  // Actions — defaults first, then the file's.
+  const defaultRole = (raw.defaultRole ?? 'user') as string
+  if (typeof defaultRole !== 'string' || !roles[defaultRole]) {
+    throw new AccessConfigError(`names undeclared role "${String(defaultRole)}"`, '/defaultRole')
+  }
+  if (defaultRole === 'admin')
+    throw new AccessConfigError('new accounts cannot join "admin" by default', '/defaultRole')
+
+  return { actions, resources, permissions, roles, defaultRole }
+}
+
+/** One top-level section of access.json — an object (`{}` when absent) whose keys are kebab-case. */
+function section(raw: Record<string, unknown>, key: string): Record<string, unknown> {
+  const value = raw[key] ?? {}
+  if (!isObject(value)) throw new AccessConfigError('must be an object', pointer(key))
+  for (const k of Object.keys(value)) {
+    if (!KEBAB.test(k))
+      throw new AccessConfigError(`"${k}" must be kebab-case (lowercase letters, digits, hyphens)`, pointer(key, k))
+  }
+  return value
+}
+
+/** Throws when following `edges` from any node of `graph` comes back to a node on the path. */
+function assertAcyclic<T>(
+  graph: Record<string, T>,
+  edges: (decl: T) => string[] | undefined,
+  describe: (node: string) => string,
+  at: (key: string) => string
+): void {
+  for (const key of Object.keys(graph)) {
+    const stack = new Set<string>()
+    const visit = (node: string) => {
+      if (stack.has(node)) throw new AccessConfigError(describe(node), at(key))
+      stack.add(node)
+      for (const next of edges(graph[node]) ?? []) visit(next)
+      stack.delete(node)
+    }
+    visit(key)
+  }
+}
+
+// Actions — defaults first, then the file's.
+function parseActions(rawActions: Record<string, unknown>): Record<string, ActionDecl> {
   const actions: Record<string, ActionDecl> = { ...DEFAULT_ACTIONS }
-  const rawActions = section('actions')
-  keysOf('actions', rawActions)
   for (const [key, value] of Object.entries(rawActions)) {
     if (!isObject(value)) throw new AccessConfigError('must be an object', pointer('actions', key))
     actions[key] = { ...(actions[key] ?? {}), ...(value as ActionDecl) }
@@ -118,22 +151,21 @@ export function parseAccess(raw: unknown): AccessDeclaration {
         throw new AccessConfigError(`implies undeclared action "${target}"`, pointer('actions', key, 'implies', i))
     }
   }
-  for (const key of Object.keys(actions)) {
-    const stack = new Set<string>()
-    const visit = (action: string) => {
-      if (stack.has(action))
-        throw new AccessConfigError(`implication cycle through "${action}"`, pointer('actions', key, 'implies'))
-      stack.add(action)
-      for (const next of actions[action].implies ?? []) visit(next)
-      stack.delete(action)
-    }
-    visit(key)
-  }
+  assertAcyclic(
+    actions,
+    (decl) => decl.implies,
+    (action) => `implication cycle through "${action}"`,
+    (key) => pointer('actions', key, 'implies')
+  )
+  return actions
+}
 
-  // Resources — plus the built-in `access` resource.
+// Resources — plus the built-in `access` resource.
+function parseResources(
+  rawResources: Record<string, unknown>,
+  actions: Record<string, ActionDecl>
+): Record<string, ResourceDecl> {
   const resources: Record<string, ResourceDecl> = {}
-  const rawResources = section('resources')
-  keysOf('resources', rawResources)
   for (const [key, value] of Object.entries(rawResources)) {
     if (!isObject(value) || !Array.isArray(value.actions) || value.actions.length === 0) {
       throw new AccessConfigError('needs an "actions" list', pointer('resources', key))
@@ -149,33 +181,42 @@ export function parseAccess(raw: unknown): AccessDeclaration {
     resources[key] = value as unknown as ResourceDecl
   }
   resources[ACCESS_RESOURCE] ??= { label: 'Who can manage access', actions: ['view', 'edit'] }
+  return resources
+}
 
-  const checkPair = (value: unknown, at: string): Pair => {
+type CheckPair = (value: unknown, at: string) => Pair
+
+function pairChecker(actions: Record<string, ActionDecl>, resources: Record<string, ResourceDecl>): CheckPair {
+  const checkResource = (resource: string, type: string, at: string) => {
+    if (!resources[type])
+      throw new AccessConfigError(`resource "${resource}" has undeclared type "${type}"`, `${at}/resource`)
+    if (/^\*|\*.+|.\*$/.test(resource.replace(/\/\*$/, ''))) {
+      throw new AccessConfigError(`"*" may only be the last segment of "${resource}"`, `${at}/resource`)
+    }
+  }
+  const checkAction = (action: string, resource: string, type: string, at: string) => {
+    if (!actions[action]) throw new AccessConfigError(`undeclared action "${action}"`, `${at}/action`)
+    if (resource !== '*' && !resources[type].actions.includes(action)) {
+      throw new AccessConfigError(`action "${action}" is not listed on resource "${type}"`, `${at}/action`)
+    }
+  }
+  return (value, at) => {
     if (!isObject(value) || typeof value.action !== 'string' || typeof value.resource !== 'string') {
       throw new AccessConfigError('needs "action" and "resource"', at)
     }
     const { action, resource } = value as Pair
     const type = resource.split('/')[0]
-    if (resource !== '*') {
-      if (!resources[type])
-        throw new AccessConfigError(`resource "${resource}" has undeclared type "${type}"`, `${at}/resource`)
-      if (/^\*|\*.+|.\*$/.test(resource.replace(/\/\*$/, ''))) {
-        throw new AccessConfigError(`"*" may only be the last segment of "${resource}"`, `${at}/resource`)
-      }
-    }
-    if (action !== '*') {
-      if (!actions[action]) throw new AccessConfigError(`undeclared action "${action}"`, `${at}/action`)
-      if (resource !== '*' && !resources[type].actions.includes(action)) {
-        throw new AccessConfigError(`action "${action}" is not listed on resource "${type}"`, `${at}/action`)
-      }
-    }
+    if (resource !== '*') checkResource(resource, type, at)
+    if (action !== '*') checkAction(action, resource, type, at)
     return { action, resource }
   }
+}
 
-  // Permissions.
+function parsePermissions(
+  rawPermissions: Record<string, unknown>,
+  checkPair: CheckPair
+): Record<string, PermissionDecl> {
   const permissions: Record<string, PermissionDecl> = {}
-  const rawPermissions = section('permissions')
-  keysOf('permissions', rawPermissions)
   for (const [key, value] of Object.entries(rawPermissions)) {
     if (
       !isObject(value) ||
@@ -190,11 +231,16 @@ export function parseAccess(raw: unknown): AccessDeclaration {
     )
     permissions[key] = { label: value.label, description: value.description as string | undefined, grants }
   }
+  return permissions
+}
 
-  // Roles — plus the built-ins.
+// Roles — plus the built-ins.
+function parseRoles(
+  rawRoles: Record<string, unknown>,
+  permissions: Record<string, PermissionDecl>,
+  checkPair: CheckPair
+): Record<string, RoleDecl> {
   const roles: Record<string, RoleDecl> = {}
-  const rawRoles = section('roles')
-  keysOf('roles', rawRoles)
   for (const [key, value] of Object.entries(rawRoles)) {
     if (!isObject(value) || typeof value.name !== 'string') {
       throw new AccessConfigError('needs a "name"', pointer('roles', key))
@@ -204,50 +250,45 @@ export function parseAccess(raw: unknown): AccessDeclaration {
   roles.admin ??= { name: 'Admin' }
   roles.user ??= { name: 'User' }
 
-  for (const [key, role] of Object.entries(roles)) {
-    if (key === 'admin' && (role.allow?.length || role.deny?.length)) {
-      throw new AccessConfigError('"admin" is built in and cannot carry statements', pointer('roles', key))
-    }
-    for (const [i, includes] of (role.includes ?? []).entries()) {
-      if (!roles[includes])
-        throw new AccessConfigError(`includes undeclared role "${includes}"`, pointer('roles', key, 'includes', i))
-    }
-    for (const effect of ['allow', 'deny'] as const) {
-      const list = role[effect]
-      if (list === undefined) continue
-      if (!Array.isArray(list)) throw new AccessConfigError('must be a list', pointer('roles', key, effect))
-      list.forEach((statement, i) => {
-        const at = pointer('roles', key, effect, i)
-        if (isObject(statement) && 'permission' in statement) {
-          if (typeof statement.permission !== 'string' || !permissions[statement.permission]) {
-            throw new AccessConfigError(`undeclared permission "${String(statement.permission)}"`, `${at}/permission`)
-          }
-        } else {
-          checkPair(statement, at)
+  for (const [key, role] of Object.entries(roles)) checkRole(key, role, roles, permissions, checkPair)
+  assertAcyclic(
+    roles,
+    (role) => role.includes,
+    (role) => `role include cycle through "${role}"`,
+    (key) => pointer('roles', key, 'includes')
+  )
+  return roles
+}
+
+function checkRole(
+  key: string,
+  role: RoleDecl,
+  roles: Record<string, RoleDecl>,
+  permissions: Record<string, PermissionDecl>,
+  checkPair: CheckPair
+): void {
+  if (key === 'admin' && (role.allow?.length || role.deny?.length)) {
+    throw new AccessConfigError('"admin" is built in and cannot carry statements', pointer('roles', key))
+  }
+  for (const [i, includes] of (role.includes ?? []).entries()) {
+    if (!roles[includes])
+      throw new AccessConfigError(`includes undeclared role "${includes}"`, pointer('roles', key, 'includes', i))
+  }
+  for (const effect of ['allow', 'deny'] as const) {
+    const list = role[effect]
+    if (list === undefined) continue
+    if (!Array.isArray(list)) throw new AccessConfigError('must be a list', pointer('roles', key, effect))
+    list.forEach((statement, i) => {
+      const at = pointer('roles', key, effect, i)
+      if (isObject(statement) && 'permission' in statement) {
+        if (typeof statement.permission !== 'string' || !permissions[statement.permission]) {
+          throw new AccessConfigError(`undeclared permission "${String(statement.permission)}"`, `${at}/permission`)
         }
-      })
-    }
+      } else {
+        checkPair(statement, at)
+      }
+    })
   }
-  for (const key of Object.keys(roles)) {
-    const stack = new Set<string>()
-    const visit = (role: string) => {
-      if (stack.has(role))
-        throw new AccessConfigError(`role include cycle through "${role}"`, pointer('roles', key, 'includes'))
-      stack.add(role)
-      for (const next of roles[role].includes ?? []) visit(next)
-      stack.delete(role)
-    }
-    visit(key)
-  }
-
-  const defaultRole = (raw.defaultRole ?? 'user') as string
-  if (typeof defaultRole !== 'string' || !roles[defaultRole]) {
-    throw new AccessConfigError(`names undeclared role "${String(defaultRole)}"`, '/defaultRole')
-  }
-  if (defaultRole === 'admin')
-    throw new AccessConfigError('new accounts cannot join "admin" by default', '/defaultRole')
-
-  return { actions, resources, permissions, roles, defaultRole }
 }
 
 /** The slice `evaluate.compile` needs. */

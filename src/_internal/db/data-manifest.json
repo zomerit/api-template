@@ -33,6 +33,9 @@
         "actor",
         "subject"
       ]
+    },
+    "tour_progress": {
+      "class": "system"
     }
   }
 }

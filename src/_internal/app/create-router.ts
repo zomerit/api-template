@@ -23,101 +23,103 @@ export function createRouter(openapi: OpenAPI.Document) {
       found = req.operationMatch ?? findOperation(req.method, req.path)
       if (!found) {
         logger.warn(`No handler found for ${req.method} ${req.path}`)
-        if (!res.headersSent) {
-          return res.status(HttpStatus.NOT_FOUND).send(`No handler found for ${req.method} ${req.path}`)
-        }
+        sendIfOpen(res, HttpStatus.NOT_FOUND, `No handler found for ${req.method} ${req.path}`)
         return
       }
 
-      const { operationId, pathParams, paramTypes } = found
-
-      // Coerce query params by their declared schema type only — no numeric
-      // guessing (an id like "0123" must stay a string unless the spec says number).
-      const queryParams: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(req.query)) {
-        queryParams[key] = coerceParamValue(value, paramTypes[key])
-      }
-
-      const request = {
-        path: req.path,
-        method: req.method,
-        body: req.body,
-        query: req.query,
-        headers: req.headers,
-        user: req.user,
-        studio: req.studio,
-        params: { ...req.params, ...queryParams, ...pathParams },
-      }
-
+      const { operationId } = found
       if (!operationId) {
-        if (!res.headersSent) {
-          return res.status(HttpStatus.INTERNAL_SERVER_ERROR).send(`No operationId found for ${req.method} ${req.path}`)
-        }
+        sendIfOpen(res, HttpStatus.INTERNAL_SERVER_ERROR, `No operationId found for ${req.method} ${req.path}`)
         return
       }
 
       const handler = (handlers as Record<string, ((request: unknown) => Promise<unknown>) | undefined>)[operationId]
       if (typeof handler !== 'function') {
-        if (!res.headersSent) {
-          return res
-            .status(HttpStatus.INTERNAL_SERVER_ERROR)
-            .send(`Handler ${operationId} must export a default function`)
-        }
+        sendIfOpen(res, HttpStatus.INTERNAL_SERVER_ERROR, `Handler ${operationId} must export a default function`)
         return
       }
 
-      const response = (await handler(request)) as HttpResponse | undefined
-
-      if (res.headersSent) return
-
-      if (response?.__httpResponse) {
-        // Set headers if provided — a redirect's too (the login callback sets a cookie on one).
-        if (response.headers) {
-          Object.entries(response.headers).forEach(([key, value]) => {
-            res.setHeader(key, String(value))
-          })
-        }
-        if (response.redirectUrl) {
-          logger.debug(`Redirecting to ${response.redirectUrl}`)
-          return res.status(response.status).location(response.redirectUrl).send(response.body)
-        }
-        return res.status(response.status).send(response.body)
-      } else {
-        return res.status(200).json(response)
-      }
+      const response = (await handler(handlerRequest(req, found))) as HttpResponse | undefined
+      if (!res.headersSent) sendResponse(res, response)
     } catch (error) {
-      // `requireAccess` inside a handler (RFC 0112) — the same 403 the `x-access` gate answers.
-      if (error instanceof AccessDeniedError) {
-        if (!res.headersSent) {
-          res.status(HttpStatus.FORBIDDEN).json({ error: 'Forbidden', action: error.action, resource: error.resource })
-        }
-        return
-      }
-      // Sign-in or refresh met a suspended account (RFC 0124 §8.3).
-      if (error instanceof AccountSuspendedError) {
-        if (!res.headersSent) res.status(HttpStatus.FORBIDDEN).send('This account is suspended')
-        return
-      }
-      logger.error('Router error:', error)
-      if (!res.headersSent) {
-        // pg surfaces the reason as a `code` on the error (or on its `cause` when wrapped).
-        const err = error as { code?: string; cause?: { code?: string } } | null
-        const code = err?.code ?? err?.cause?.code
-        const isDbUnavailable =
-          code === 'ECONNREFUSED' || // pg: connection refused
-          code === 'ETIMEDOUT' || // pg: connection timed out
-          code === 'ENOTFOUND' // pg: host not found
-
-        const response = isDbUnavailable
-          ? new HttpResponse(HttpStatus.SERVICE_UNAVAILABLE, 'Database unavailable')
-          : new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, 'Internal server error')
-        res.status(response.status).send(response.body)
-      }
-      // A handler that threw never reaches the app's error middleware — the 500 is answered
-      // here — so this is where it has to be reported. The spec path is the route pattern.
-      reportServerError(error, req, found?.apiPath)
+      handleRouteError(error, req, res, found)
     }
   })
 
   return router
+}
+
+function sendIfOpen(res: Response, status: number, body: string) {
+  if (!res.headersSent) res.status(status).send(body)
+}
+
+/** What a generated handler receives: the request, its params coerced by their declared types. */
+function handlerRequest(req: Request, { pathParams, paramTypes }: OperationMatch) {
+  // Coerce query params by their declared schema type only — no numeric
+  // guessing (an id like "0123" must stay a string unless the spec says number).
+  const queryParams: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(req.query)) {
+    queryParams[key] = coerceParamValue(value, paramTypes[key])
+  }
+
+  return {
+    path: req.path,
+    method: req.method,
+    body: req.body,
+    query: req.query,
+    headers: req.headers,
+    user: req.user,
+    studio: req.studio,
+    params: { ...req.params, ...queryParams, ...pathParams },
+  }
+}
+
+/** Writes a handler's result: an `HttpResponse` as it says, anything else as a 200 JSON body. */
+function sendResponse(res: Response, response: HttpResponse | undefined) {
+  if (!response?.__httpResponse) {
+    res.status(200).json(response)
+    return
+  }
+  // Set headers if provided — a redirect's too (the login callback sets a cookie on one).
+  for (const [key, value] of Object.entries(response.headers ?? {})) {
+    res.setHeader(key, String(value))
+  }
+  if (response.redirectUrl) {
+    logger.debug(`Redirecting to ${response.redirectUrl}`)
+    res.status(response.status).location(response.redirectUrl).send(response.body)
+    return
+  }
+  res.status(response.status).send(response.body)
+}
+
+function handleRouteError(error: unknown, req: Request, res: Response, found: OperationMatch | null) {
+  // `requireAccess` inside a handler (RFC 0112) — the same 403 the `x-access` gate answers.
+  if (error instanceof AccessDeniedError) {
+    if (!res.headersSent) {
+      res.status(HttpStatus.FORBIDDEN).json({ error: 'Forbidden', action: error.action, resource: error.resource })
+    }
+    return
+  }
+  // Sign-in or refresh met a suspended account (RFC 0124 §8.3).
+  if (error instanceof AccountSuspendedError) {
+    sendIfOpen(res, HttpStatus.FORBIDDEN, 'This account is suspended')
+    return
+  }
+  logger.error('Router error:', error)
+  if (isDbUnavailable(error)) sendIfOpen(res, HttpStatus.SERVICE_UNAVAILABLE, 'Database unavailable')
+  else sendIfOpen(res, HttpStatus.INTERNAL_SERVER_ERROR, 'Internal server error')
+  // A handler that threw never reaches the app's error middleware — the 500 is answered
+  // here — so this is where it has to be reported. The spec path is the route pattern.
+  reportServerError(error, req, found?.apiPath)
+}
+
+function isDbUnavailable(error: unknown): boolean {
+  // pg surfaces the reason as a `code` on the error (or on its `cause` when wrapped).
+  const err = error as { code?: string; cause?: { code?: string } } | null
+  const code = err?.code ?? err?.cause?.code
+  return (
+    code === 'ECONNREFUSED' || // pg: connection refused
+    code === 'ETIMEDOUT' || // pg: connection timed out
+    code === 'ENOTFOUND' // pg: host not found
+  )
 }

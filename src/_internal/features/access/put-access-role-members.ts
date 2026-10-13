@@ -14,7 +14,7 @@ import {
   notFound,
   roleCarriesDeny,
 } from './lib/admin'
-import { accessRoleMembers, accessRoles } from './schema'
+import { accessRoleMembers, accessRoles, type AccessRoleRow } from './schema'
 
 /** PUT /access/roles/{id}/members — replaces the role's accounts and, for an app role, what it includes. */
 export default async (req: PutAccessRoleMembersRequest): Promise<PutAccessRoleMembersResponse> => {
@@ -28,40 +28,14 @@ export default async (req: PutAccessRoleMembersRequest): Promise<PutAccessRoleMe
   const wantedIncludes = req.body.includes === undefined ? currentIncludes : [...new Set(req.body.includes)].sort()
   const includesChanged = wantedIncludes.join() !== currentIncludes.join()
 
-  if (role.source === 'declared' && includesChanged) {
-    return conflict("What this role includes is set by the app's builder.")
-  }
-  if (role.key === 'admin' && wantedIncludes.length > 0)
-    return conflict('Admin includes nothing — it already covers everything.')
-
-  // Guardrail: the last admin stays.
-  if (role.key === 'admin' && accountIds.length === 0) {
-    return conflict('There must always be at least one admin — add someone else before removing the last one.')
-  }
-
-  // Guardrail: a deny never reaches an admin (RFC 0112 §8).
-  if (role.key !== 'admin' && accountIds.length > 0 && (await roleCarriesDeny(role.id))) {
-    const admins = await adminAccountIds()
-    if (accountIds.some((id) => admins.has(id))) {
-      return conflict("This role denies something, and an admin can't be denied — remove the admin from it.")
-    }
-  }
+  const refused = await guardrails(role, accountIds, wantedIncludes, includesChanged)
+  if (refused) return refused
 
   let includeIds: string[] = []
   if (includesChanged) {
-    const found = wantedIncludes.length
-      ? await db
-          .select({ id: accessRoles.id, key: accessRoles.key })
-          .from(accessRoles)
-          .where(inArray(accessRoles.key, wantedIncludes))
-      : []
-    if (found.length !== wantedIncludes.length)
-      return new HttpResponse(HttpStatus.BAD_REQUEST, 'An included role does not exist.')
-    includeIds = found.map((row) => row.id)
-    // Guardrail: no cycles — this role must not be among what it would include, transitively.
-    if ((await inheritedRoleIds(includeIds)).has(role.id)) {
-      return conflict('A role cannot include itself, directly or through other roles.')
-    }
+    const resolved = await resolveIncludes(role.id, wantedIncludes)
+    if (resolved instanceof HttpResponse) return resolved
+    includeIds = resolved
   }
 
   await db.transaction(async (tx) => {
@@ -90,4 +64,50 @@ export default async (req: PutAccessRoleMembersRequest): Promise<PutAccessRoleMe
   })
   invalidateAccess()
   return { accounts: await describeAccounts(accountIds), includes: wantedIncludes }
+}
+
+/** The 409 for a change the access model refuses, else null. */
+async function guardrails(
+  role: AccessRoleRow,
+  accountIds: string[],
+  wantedIncludes: string[],
+  includesChanged: boolean
+): Promise<HttpResponse | null> {
+  if (role.source === 'declared' && includesChanged) {
+    return conflict("What this role includes is set by the app's builder.")
+  }
+  if (role.key === 'admin') {
+    if (wantedIncludes.length > 0) return conflict('Admin includes nothing — it already covers everything.')
+    // Guardrail: the last admin stays.
+    if (accountIds.length === 0) {
+      return conflict('There must always be at least one admin — add someone else before removing the last one.')
+    }
+    return null
+  }
+
+  // Guardrail: a deny never reaches an admin (RFC 0112 §8).
+  if (accountIds.length > 0 && (await roleCarriesDeny(role.id))) {
+    const admins = await adminAccountIds()
+    if (accountIds.some((id) => admins.has(id))) {
+      return conflict("This role denies something, and an admin can't be denied — remove the admin from it.")
+    }
+  }
+  return null
+}
+
+/** Ids of the roles `keys` name, or the response refusing them. */
+async function resolveIncludes(roleId: string, keys: string[]): Promise<string[] | HttpResponse> {
+  const found = keys.length
+    ? await db
+        .select({ id: accessRoles.id, key: accessRoles.key })
+        .from(accessRoles)
+        .where(inArray(accessRoles.key, keys))
+    : []
+  if (found.length !== keys.length) return new HttpResponse(HttpStatus.BAD_REQUEST, 'An included role does not exist.')
+  const includeIds = found.map((row) => row.id)
+  // Guardrail: no cycles — this role must not be among what it would include, transitively.
+  if ((await inheritedRoleIds(includeIds)).has(roleId)) {
+    return conflict('A role cannot include itself, directly or through other roles.')
+  }
+  return includeIds
 }

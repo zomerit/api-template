@@ -59,6 +59,6 @@ export async function initOidcConfig(ssmParams: Record<string, string>, homePage
       authTimeTolerance: OIDC_AUTH_TIME_TOLERANCE,
     }
   } catch (error) {
-    throw new Error(`Failed to discover OIDC issuer: ${issuer}`)
+    throw new Error(`Failed to discover OIDC issuer: ${issuer}`, { cause: error })
   }
 }

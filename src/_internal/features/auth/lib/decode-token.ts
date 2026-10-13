@@ -2,13 +2,14 @@ import { logger } from '@/app'
 import jwt from 'jsonwebtoken'
 import { Claim, TokenHeader } from '../types'
 import { getPublicKeys } from './get-public-keys'
+import { trimTrailing } from '@internal/utils/trim-trailing'
 
 /** Rejects the token. A thrown `Error` (not a string) so the callback can report `error.message`. */
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 
-const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, '')
+const withoutTrailingSlash = (url: string) => trimTrailing(url, '/')
 
 export async function decodeToken(issuer: string, authTimeTolerance: number, token: string) {
   const tokenSections = (token || '').split('.')

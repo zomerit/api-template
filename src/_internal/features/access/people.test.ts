@@ -5,7 +5,7 @@ import { createScratchDatabase, databaseReachable } from './test-support'
 
 const holder = vi.hoisted(() => ({
   db: null as unknown,
-  pool: { invite: vi.fn(), remove: vi.fn(), disable: vi.fn(), enable: vi.fn() },
+  pool: { invite: vi.fn(), remove: vi.fn(), disable: vi.fn(), enable: vi.fn(), deleteUser: vi.fn() },
 }))
 vi.mock('@/app', () => ({
   get db() {
@@ -26,6 +26,7 @@ import { setDeclaration } from './lib/state'
 import { canAccount, resolveSessionRoles } from './index'
 import { AccountSuspendedError } from './errors'
 import createAccessInvitation from './create-access-invitation'
+import deleteAccessPerson from './delete-access-person'
 import getAccessPerson from './get-access-person'
 import getAccessStudio from './get-access-studio'
 import listAccessPeople from './list-access-people'
@@ -258,6 +259,55 @@ describe.skipIf(!databaseReachable)('people, invitations and suspend', () => {
     })
     it('is a 404 for an unknown account', async () => {
       expect((await call(suspendAccessPerson, 'studio', { params: { id: randomUUID() } })).status).toBe(404)
+    })
+  })
+
+  describe('delete', () => {
+    it('removes the account, its roles, exceptions and sign-in, and keeps the audit trail', async () => {
+      await call(putAccessPersonRoles, 'studio', { params: { id: SAM }, body: { roleKeys: ['finance'] } })
+      await call(suspendAccessPerson, 'studio', { params: { id: SAM } })
+
+      const result = await call(deleteAccessPerson, 'studio', { params: { id: SAM } })
+      expect(result.status).toBe(204)
+      expect(holder.pool.deleteUser).toHaveBeenCalledWith('sam@x.test')
+      expect((await scratch.pool.query('select 1 from accounts where id = $1', [SAM])).rowCount).toBe(0)
+      for (const [table, column] of [
+        ['access_role_members', 'member_id'],
+        ['access_statements', 'subject_id'],
+        ['access_people', 'account_id'],
+      ]) {
+        expect((await scratch.pool.query(`select 1 from ${table} where ${column} = $1`, [SAM])).rowCount).toBe(0)
+      }
+      expect((await auditRows(SAM)).map((row) => row.action)).toEqual(['roles', 'suspend', 'delete'])
+      expect((await call(getAccessPerson, 'studio', { params: { id: SAM } })).status).toBe(404)
+    })
+    it('refuses the last active admin and yourself', async () => {
+      expect((await call(deleteAccessPerson, 'studio', { params: { id: ADMIN } })).status).toBe(409)
+      await call(putAccessPersonRoles, 'studio', { params: { id: SAM }, body: { roleKeys: ['admin'] } })
+      expect((await call(deleteAccessPerson, SAM, { params: { id: SAM } })).status).toBe(409)
+      expect(holder.pool.deleteUser).not.toHaveBeenCalled()
+    })
+    it('changes nothing when the app’s own records still point at the account', async () => {
+      await scratch.pool.query('create table notes (id serial primary key, author uuid not null references accounts(id))')
+      try {
+        await scratch.pool.query('insert into notes (author) values ($1)', [SAM])
+        const result = await call(deleteAccessPerson, 'studio', { params: { id: SAM } })
+        expect(result.status).toBe(409)
+        expect(String(result.body)).toMatch(/Suspend them instead/)
+        expect(holder.pool.deleteUser).not.toHaveBeenCalled()
+        expect((await scratch.pool.query('select 1 from accounts where id = $1', [SAM])).rowCount).toBe(1)
+      } finally {
+        await scratch.pool.query('drop table notes')
+      }
+    })
+    it('changes nothing when the sign-in service cannot be reached', async () => {
+      holder.pool.deleteUser.mockRejectedValue(new Error('boom'))
+      expect((await call(deleteAccessPerson, 'studio', { params: { id: SAM } })).status).toBe(502)
+      expect((await scratch.pool.query('select 1 from accounts where id = $1', [SAM])).rowCount).toBe(1)
+      expect(await auditRows(SAM)).toEqual([])
+    })
+    it('is a 404 for an unknown account or an invitation', async () => {
+      expect((await call(deleteAccessPerson, 'studio', { params: { id: randomUUID() } })).status).toBe(404)
     })
   })
 

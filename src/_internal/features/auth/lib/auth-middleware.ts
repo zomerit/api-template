@@ -2,7 +2,7 @@ import { logger } from '@/app'
 import { config } from '@/config'
 import { canAccount, isAccessEnabled } from '@internal/features/access'
 import { validateAccessOperations } from '@internal/features/access/lib/validate-operations'
-import { createOperationMatcher } from '@internal/utils/openapi-matchers'
+import { createOperationMatcher, type OperationMatch } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
 import { verifySessionToken } from './session-token'
@@ -22,17 +22,8 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
     req.operationMatch = found
     const operation = found.operation
 
-    // 2. Check if auth is required
-    // - If security is undefined or empty array, auth is not required
-    // - If security contains bearerAuth, auth is required
-    const security = operation.security
-    if (!security || security.length === 0) {
-      return next() // No security required for this route
-    }
-    const requiresAuth = security.some((s) => s.bearerAuth)
-    if (!requiresAuth) {
-      return next() // This route doesn't require bearerAuth
-    }
+    // 2. Check if auth is required: only when `security` lists bearerAuth.
+    if (!(operation.security ?? []).some((s) => s.bearerAuth)) return next()
 
     // 3. Validate Bearer token
     const header = req.headers.authorization
@@ -53,10 +44,7 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
     // else — wrong audience, expired, unknown key, an operation it may not reach — is a plain 401,
     // never a fall-through to the session path.
     if (isStudioToken(token)) {
-      const principal =
-        operation['x-studio'] === true
-          ? verifyStudioToken(token, config.studio?.publicKeys ?? {}, config.studio?.audience ?? '')
-          : null
+      const principal = studioPrincipal(token, operation)
       if (!principal) {
         logger.debug(`Invalid Studio token, url: ${req.url}`)
         return res.status(401).json({ error: 'Invalid or expired token' })
@@ -73,35 +61,47 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
     req.user = { ...session, roles: sessionRoles(session.roles, session.acc) }
 
     // 5. Role-based check
-    const requiredRoles = operation['x-roles'] || []
-    if (requiredRoles.length > 0) {
-      if (!req.user.roles || !req.user.roles.some((role: string) => requiredRoles.includes(role))) {
-        return res.status(403).json({ error: 'Forbidden: insufficient role' })
-      }
+    if (!hasRequiredRole(req.user.roles, operation['x-roles'])) {
+      return res.status(403).json({ error: 'Forbidden: insufficient role' })
     }
 
     // 6. Access check (RFC 0112): `x-access` is decided against the database, never the token.
-    const required = operation['x-access']
-    if (required) {
-      const resource = interpolate(required.resource, found.pathParams)
-      let allowed = false
-      try {
-        allowed = isAccessEnabled() && (await canAccount(session.acc, required.action, resource))
-      } catch (error) {
-        return next(error) // express 4 does not catch a rejected async middleware
-      }
-      if (!allowed) {
-        return res.status(403).json({ error: 'Forbidden', action: required.action, resource })
-      }
+    let refused: { action: string; resource: string } | null
+    try {
+      refused = await accessRefusal(found, session.acc)
+    } catch (error) {
+      return next(error) // express 4 does not catch a rejected async middleware
     }
+    if (refused) return res.status(403).json({ error: 'Forbidden', ...refused })
 
     next()
   }
 }
 
+/** The Studio principal, only on an `x-studio` operation; null for anything it may not open. */
+function studioPrincipal(token: string, operation: OperationMatch['operation']) {
+  if (operation['x-studio'] !== true) return null
+  return verifyStudioToken(token, config.studio?.publicKeys ?? {}, config.studio?.audience ?? '')
+}
+
+/** True when the operation names no `x-roles`, or the caller has one of them. */
+function hasRequiredRole(roles: string[] | undefined, required: string[] | undefined): boolean {
+  if (!required?.length) return true
+  return Boolean(roles?.some((role) => required.includes(role)))
+}
+
+/** The action and resource an `x-access` operation refuses this account, or null when allowed. */
+async function accessRefusal(found: OperationMatch, accountId: string | undefined) {
+  const required = found.operation['x-access']
+  if (!required) return null
+  const resource = interpolate(required.resource, found.pathParams)
+  const allowed = isAccessEnabled() && (await canAccount(accountId, required.action, resource))
+  return allowed ? null : { action: required.action, resource }
+}
+
 /** Fills `{param}` placeholders from the matched path params; a missing one stays visibly unfilled and so matches nothing. */
 function interpolate(template: string, params: Record<string, unknown>): string {
-  return template.replace(/\{([^}]+)\}/g, (_, name: string) => (name in params ? String(params[name]) : `{${name}}`))
+  return template.replace(/\{([^{}]+)\}/g, (_, name: string) => (name in params ? String(params[name]) : `{${name}}`))
 }
 
 /**

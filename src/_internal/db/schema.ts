@@ -24,3 +24,4 @@ export {
   type AccessRoleRow,
   type AccessStatementRow,
 } from '../features/access/schema'
+export { tourProgress, type TourProgressRow } from '../features/tours/schema'

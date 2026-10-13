@@ -1,4 +1,5 @@
 import type { OpenAPI } from 'openapi-types'
+import type { AccessDeclaration } from './load-catalog'
 import { getDeclaration } from './state'
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
@@ -16,20 +17,26 @@ export function validateAccessOperations(openapi: OpenAPI.Document): void {
       const required = operation?.['x-access'] as { action?: string; resource?: string } | undefined
       if (!required) continue
       const name = `${method.toUpperCase()} ${path}${operation.operationId ? ` (${operation.operationId})` : ''}`
-      if (!declaration) {
-        throw new Error(`${name} uses x-access but this api has no src/access.json.`)
-      }
-      if (typeof required.action !== 'string' || typeof required.resource !== 'string') {
-        throw new Error(`${name}: x-access needs an "action" and a "resource".`)
-      }
-      const type = required.resource.split('/')[0]
-      const resource = declaration.resources[type]
-      if (!resource) throw new Error(`${name}: x-access names resource "${type}", which access.json does not declare.`)
-      if (required.action !== '*' && !resource.actions.includes(required.action)) {
-        throw new Error(
-          `${name}: x-access action "${required.action}" is not listed on resource "${type}" in access.json.`
-        )
-      }
+      checkAccess(name, required, declaration)
     }
+  }
+}
+
+function checkAccess(
+  name: string,
+  required: { action?: string; resource?: string },
+  declaration: AccessDeclaration | null
+): void {
+  if (!declaration) {
+    throw new Error(`${name} uses x-access but this api has no src/access.json.`)
+  }
+  if (typeof required.action !== 'string' || typeof required.resource !== 'string') {
+    throw new Error(`${name}: x-access needs an "action" and a "resource".`)
+  }
+  const type = required.resource.split('/')[0]
+  const resource = declaration.resources[type]
+  if (!resource) throw new Error(`${name}: x-access names resource "${type}", which access.json does not declare.`)
+  if (required.action !== '*' && !resource.actions.includes(required.action)) {
+    throw new Error(`${name}: x-access action "${required.action}" is not listed on resource "${type}" in access.json.`)
   }
 }

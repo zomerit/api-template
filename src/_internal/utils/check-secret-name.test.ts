@@ -42,6 +42,7 @@ describe('checkSecretName', () => {
   it('reserves every key of EnvVars, so a new platform variable cannot be forgotten', () => {
     const source = readFileSync(join(__dirname, '../config/index.ts'), 'utf8')
     const block = /type EnvVars = \{([\s\S]*?)\} & NodeJS\.ProcessEnv/.exec(source)?.[1] ?? ''
+    // eslint-disable-next-line sonarjs/super-linear-regex -- runs on our own source file, not input
     const keys = [...block.matchAll(/^\s*([A-Z][A-Z0-9_]*)\??:/gm)].map((m) => m[1])
     expect(keys.length).toBeGreaterThan(5)
     for (const key of keys) expect(checkSecretName(key).ok, key).toBe(false)

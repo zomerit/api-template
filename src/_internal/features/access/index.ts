@@ -14,7 +14,7 @@
 import { db, logger } from '@/app'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { AccessDeniedError, AccountSuspendedError } from './errors'
-import { actorLabel, audit } from './lib/audit'
+import { audit } from './lib/audit'
 import { accessFor, invalidateAccess, roleIdsFor, type Db } from './lib/access-for'
 import { allowedIds as evaluateAllowedIds, decide, explain, type AllowedIds } from './lib/evaluate'
 import { reconcileDeclared } from './lib/reconcile'

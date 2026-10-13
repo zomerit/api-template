@@ -33,40 +33,47 @@ function redactDatabaseUrl(url: string): string {
   return url.replace(/(\/\/[^:/@]+:)[^@]*@/, '$1***@')
 }
 
+/** Warms up the pool and boots the access plugin, or logs why the database is unreachable and throws. */
+async function connectDatabase(databaseUrl: string): Promise<void> {
+  try {
+    // Warm up the connection pool (Drizzle is lazy; this forces the first connection).
+    const { db } = await import('@/app') // Dynamic import to make sure config is initialized before using db
+    await db.execute('select 1')
+    logger.info('Database connection established!')
+    // Access plugin (RFC 0112): load access.json and reconcile declared roles. No file → inert.
+    const { bootAccess } = await import('@internal/features/access')
+    await bootAccess()
+  } catch (error) {
+    logDatabaseFailure(error, databaseUrl)
+    throw error
+  }
+}
+
+function logDatabaseFailure(error: unknown, databaseUrl: string): void {
+  const message = error instanceof Error ? error.message : String(error)
+  if (message.includes('ECONNREFUSED')) {
+    logger.error(
+      '❌ Database connection failed (ECONNREFUSED)\n\n' +
+        'PostgreSQL is not running. To fix:\n' +
+        '  1. Start PostgreSQL: cd database && docker-compose up -d\n' +
+        '  2. Verify connection: docker ps | grep postgres\n\n' +
+        `Database URL: ${redactDatabaseUrl(databaseUrl)}`
+    )
+  } else if (message.includes('authentication failed') || message.includes('FATAL')) {
+    logger.error(
+      '❌ Database authentication failed\n\n' +
+        `Database URL: ${redactDatabaseUrl(databaseUrl)}\n\n` +
+        'Check that the credentials in your .env file match the database setup.'
+    )
+  } else {
+    logger.error(`❌ Database connection failed: ${message}`)
+  }
+}
+
 export async function createApp(options: CreateAppOptions = {}): Promise<express.Application> {
   logger.info(`Starting API server [${packageJson.version}] ...`)
 
-  if (config.databaseUrl) {
-    try {
-      // Warm up the connection pool (Drizzle is lazy; this forces the first connection).
-      const { db } = await import('@/app') // Dynamic import to make sure config is initialized before using db
-      await db.execute('select 1')
-      logger.info('Database connection established!')
-      // Access plugin (RFC 0112): load access.json and reconcile declared roles. No file → inert.
-      const { bootAccess } = await import('@internal/features/access')
-      await bootAccess()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('ECONNREFUSED') || message.includes('connect ECONNREFUSED')) {
-        logger.error(
-          '❌ Database connection failed (ECONNREFUSED)\n\n' +
-            'PostgreSQL is not running. To fix:\n' +
-            '  1. Start PostgreSQL: cd database && docker-compose up -d\n' +
-            '  2. Verify connection: docker ps | grep postgres\n\n' +
-            `Database URL: ${redactDatabaseUrl(config.databaseUrl)}`
-        )
-      } else if (message.includes('authentication failed') || message.includes('FATAL')) {
-        logger.error(
-          '❌ Database authentication failed\n\n' +
-            `Database URL: ${redactDatabaseUrl(config.databaseUrl)}\n\n` +
-            'Check that the credentials in your .env file match the database setup.'
-        )
-      } else {
-        logger.error(`❌ Database connection failed: ${message}`)
-      }
-      throw error
-    }
-  }
+  if (config.databaseUrl) await connectDatabase(config.databaseUrl)
 
   const app = express()
   const apiRouter = express.Router()
