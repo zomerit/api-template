@@ -288,7 +288,9 @@ describe.skipIf(!databaseReachable)('people, invitations and suspend', () => {
       expect(holder.pool.deleteUser).not.toHaveBeenCalled()
     })
     it('changes nothing when the app’s own records still point at the account', async () => {
-      await scratch.pool.query('create table notes (id serial primary key, author uuid not null references accounts(id))')
+      await scratch.pool.query(
+        'create table notes (id serial primary key, author uuid not null references accounts(id))'
+      )
       try {
         await scratch.pool.query('insert into notes (author) values ($1)', [SAM])
         const result = await call(deleteAccessPerson, 'studio', { params: { id: SAM } })

@@ -10,29 +10,19 @@
     "access_role_members": {
       "class": "content",
       "parent": "access_roles",
-      "sensitive": [
-        "member_id"
-      ]
+      "sensitive": ["member_id"]
     },
     "access_invitations": {
       "class": "content",
-      "sensitive": [
-        "email",
-        "name"
-      ]
+      "sensitive": ["email", "name"]
     },
     "access_people": {
       "class": "content",
-      "sensitive": [
-        "account_id"
-      ]
+      "sensitive": ["account_id"]
     },
     "access_audit": {
       "class": "content",
-      "sensitive": [
-        "actor",
-        "subject"
-      ]
+      "sensitive": ["actor", "subject"]
     },
     "tour_progress": {
       "class": "system"
