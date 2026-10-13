@@ -5,9 +5,6 @@
       "class": "content",
       "sensitive": ["email", "mobile"]
     },
-    "email_send_log": {
-      "class": "transactional"
-    },
     "files": {
       "class": "content",
       "storage": "files",
