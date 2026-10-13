@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "version": "v2.116",
+  "released": "2026-10-13",
+  "impact": "breaking",
+  "title": "Files and Notifications become optional services",
+  "summary": "Files and Notifications are now services you can turn on or off from your app settings, rather than being always included.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Files and Notifications are now services you turn on or off."
+    },
+    {
+      "kind": "breaking",
+      "text": "Files and Notifications are now services you turn on; existing apps keep both on."
+    },
+    {
+      "kind": "feature",
+      "text": "Files and Notifications are now services you turn on or off."
+    },
+    {
+      "kind": "breaking",
+      "text": "Files and Notifications are now services you turn on; existing apps keep both on."
+    }
+  ],
+  "breaking": [
+    "Files and Notifications are now services you turn on; existing apps keep both on.",
+    "Files and Notifications are now services you turn on; existing apps keep both on."
+  ],
+  "migrations": [
+    {
+      "id": "services-on-request",
+      "note": "Files and Notifications are now services you turn on; existing apps keep both on.",
+      "guide": "Files and Notifications became **services**. Their tables, routes and provisioning now exist only\nwhile the service is listed in `api/src/services.json`, a file Sapilon writes. Their table\ndefinitions no longer come from the app's `src/db/schema.ts`.\n\n**Never create or edit `api/src/services.json`.** The platform update writes it for this project; after\nthat only the Services page (and the user's approval of a `request_service` card) changes it.\n\n## What to change in the project's own code (`api/`, `web*/`; never `src/_internal/`)\n\n1. `api/src/db/schema.ts` no longer re-exports `files`, `fileStatus`, `fileVisibility`,\n   `notificationDevices`, `notificationDeliveries` or `PushDevice`. Find every import of those names from\n   `@/db` or `@/db/schema` and import them from their plugin instead:\n\n   ```ts\n   // before\n   import { files, fileStatus } from '@/db'\n   import { notificationDevices, type PushDevice } from '@/db/schema'\n   // after\n   import { files, fileStatus } from '@internal/features/files/schema'\n   import { notificationDevices, type PushDevice } from '@internal/features/notifications/schema'\n   ```\n\n   `db.query.files` and `db.query.notificationDevices` keep working.\n2. Do not copy these tables back into `schema.ts` and do not write a migration for them: the platform's\n   migrations create them (`src/_internal/db/files/`, `src/_internal/db/notifications/`), and\n   `npm run db:generate` must report \"No schema changes\".\n3. Project migrations that reference `files` (a column pointing at a file id) are fine: they run after the\n   platform's. If the project's `api/db/` still contains `0002_*` / `0003_drop_files_owner_fk` / `0004_notifications`\n   copies the project changed, leave them; the update keeps this project on its old behaviour and says so.\n4. Code that uses Files or Notifications while the service is off throws `ServiceOffError`. Existing apps\n   have both on, so nothing changes for them. In a new feature, call `request_service` first when the Services\n   block of your context shows the service as off."
+    }
+  ]
+}
