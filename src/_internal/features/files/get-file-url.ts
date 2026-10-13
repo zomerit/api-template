@@ -4,6 +4,7 @@ import { filesDriver } from './drivers'
 import { fileNotFound, notUploaded } from './errors'
 import { files } from './schema'
 import { toFileRef, type FileRef } from './types'
+import { requireService } from '@internal/features/services'
 
 /**
  * A URL the browser can read the file from — short-lived and single-purpose for a private or
@@ -15,6 +16,7 @@ import { toFileRef, type FileRef } from './types'
  * caller owns them, and never list every file in the app by default.
  */
 export async function getFileUrl(fileId: string): Promise<string> {
+  requireService('files', 'getFileUrl')
   const row = await getFileRow(fileId)
   if (!row) throw fileNotFound()
   if (row.status !== 'ready') throw notUploaded()
@@ -34,6 +36,7 @@ export async function getFileUrl(fileId: string): Promise<string> {
  * "not found" and "not yours" identically.
  */
 export async function getFile(fileId: string): Promise<FileRef | null> {
+  requireService('files', 'getFile')
   const row = await getFileRow(fileId)
   return row ? toFileRef(row) : null
 }

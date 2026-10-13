@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { fileNotFound } from './errors'
 import { files } from './schema'
 import { toFileRef, type FileEntity, type FileRef } from './types'
+import { requireService } from '@internal/features/services'
 
 /**
  * Attaches a finished upload to an app record (RFC 0086 §4.4). Needed because a file pasted
@@ -18,6 +19,7 @@ export async function bindFile(
   fileId: string,
   args: { entity?: FileEntity | null; ownerId?: string | null }
 ): Promise<FileRef> {
+  requireService('files', 'bindFile')
   const patch: Record<string, unknown> = { updatedAt: new Date() }
   if ('entity' in args) {
     patch.entityTable = args.entity?.table ?? null

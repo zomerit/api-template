@@ -14,6 +14,7 @@ import { reportServerError } from './monitor-reporter'
 import { rateLimitByRouteClass } from './rate-limit-classes'
 import { securityHeaders } from './security-headers'
 import { logger } from './logger'
+import { isServiceOn } from '@internal/features/services'
 
 export type CreateAppOptions = {
   /**
@@ -93,8 +94,10 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
   // File service (RFC 0073) — the local transport's upload/download routes, registered only
   // when this environment has no provisioned storage. Mounted here, ahead of the body parsers,
   // so an upload streams straight to disk and a `.json` upload isn't swallowed by express.json.
-  const { registerLocalFileRoutes } = await import('@internal/features/files/local-routes')
-  registerLocalFileRoutes(app)
+  if (isServiceOn('files')) {
+    const { registerLocalFileRoutes } = await import('@internal/features/files/local-routes')
+    registerLocalFileRoutes(app)
+  }
 
   // Capture the raw request bytes alongside the parsed body so signature-verified webhook routes
   // can recompute an HMAC over the exact payload. The buffer is already held during parsing —

@@ -3,6 +3,7 @@ import { config } from '@/config'
 import { and, eq, inArray, lt } from 'drizzle-orm'
 import webpush from 'web-push'
 import { notificationDeliveries, notificationDevices, type PushDevice } from './schema'
+import { requireService } from '@internal/features/services'
 
 export type NotifyArgs = {
   /** The accounts to notify — every device each one registered. Ignored when `devices` is given. */
@@ -39,12 +40,14 @@ export function isPushConfigured(): boolean {
 
 /** The push devices these accounts registered. */
 export async function listPushDevices(accountIds: string[]): Promise<PushDevice[]> {
+  requireService('notifications', 'listPushDevices')
   if (accountIds.length === 0) return []
   return db.select().from(notificationDevices).where(inArray(notificationDevices.accountId, accountIds))
 }
 
 /** Forgets every device of an account — when the account is deleted. */
 export async function removePushDevices(accountId: string): Promise<void> {
+  requireService('notifications', 'removePushDevices')
   await db.delete(notificationDevices).where(eq(notificationDevices.accountId, accountId))
 }
 
@@ -118,6 +121,7 @@ async function pushTo(device: PushDevice, args: NotifyArgs): Promise<boolean> {
  * (and, with a `dedupeKey`, left for the next run to retry). Returns how many devices took it.
  */
 export async function notify(args: NotifyArgs): Promise<{ sent: number }> {
+  requireService('notifications', 'notify')
   if (!config.push.isConfigured) {
     logger.info(`notifications: push is not set up here — would have sent "${args.title}"`)
     return { sent: 0 }

@@ -16,6 +16,7 @@ vi.mock('@/config', () => ({
     return { authTokenSecret: 'test-secret', auth: { refreshTtlSeconds: 100 }, oidc: state.oidc }
   },
 }))
+vi.mock('@internal/features/services', () => ({ activeServices: () => ['files', 'notifications'] }))
 vi.mock('./lib/sign-in-with-code', () => ({
   sessionFromIdToken: async () => ({
     sid: 's1',

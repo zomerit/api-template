@@ -336,6 +336,7 @@ paths:
   /notifications/push-key:
     get:
       operationId: notifications/get-push-key
+      x-service: notifications
       summary: The public key a device subscribes to push with
       security:
         - bearerAuth: []
@@ -359,6 +360,7 @@ paths:
   /notifications/devices:
     post:
       operationId: notifications/register-push-device
+      x-service: notifications
       summary: Register (or refresh) this device for push, for the caller
       description: >-
         Keyed by the endpoint — a device already registered, even for another account, is
@@ -409,6 +411,7 @@ paths:
   /notifications/devices/remove:
     post:
       operationId: notifications/unregister-push-device
+      x-service: notifications
       summary: Stop pushing to this device
       description: Removes the caller's device with this endpoint; succeeds when there is none.
       security:

@@ -4,6 +4,7 @@ import { filesDriver } from './drivers'
 import { fileNotFound, notUploaded } from './errors'
 import { files } from './schema'
 import { toFileRef, type FileRef } from './types'
+import { requireService } from '@internal/features/services'
 
 /**
  * Step two of a direct browser upload (RFC 0073 §5.1). The object is confirmed present before
@@ -13,6 +14,7 @@ import { toFileRef, type FileRef } from './types'
  * Idempotent: completing an already-ready file returns it unchanged.
  */
 export async function completeUpload(fileId: string): Promise<FileRef> {
+  requireService('files', 'completeUpload')
   const [row] = await db.select().from(files).where(eq(files.id, fileId)).limit(1)
   if (!row) throw fileNotFound()
   if (row.status === 'ready') return toFileRef(row)

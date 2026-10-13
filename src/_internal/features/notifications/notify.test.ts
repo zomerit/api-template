@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // `vi.hoisted` runs ahead of the mock factories below, which is the only way they can share state
 // with the test body.
-const { state, pushConfig, sendNotification } = vi.hoisted(() => {
+const { state, pushConfig, sendNotification, svc } = vi.hoisted(() => {
+  const svc = { on: true }
   const pushConfig = { isConfigured: true, publicKey: 'pub', privateKey: 'priv', subject: 'https://app.example.com' }
   const state = {
     devices: [] as Record<string, unknown>[],
@@ -10,10 +11,15 @@ const { state, pushConfig, sendNotification } = vi.hoisted(() => {
     claimed: new Set<string>(),
     deletes: [] as string[],
   }
-  return { state, pushConfig, sendNotification: vi.fn() }
+  return { state, pushConfig, sendNotification: vi.fn(), svc }
 })
 
 vi.mock('@/config', () => ({ config: { push: pushConfig } }))
+vi.mock('@internal/features/services', () => ({
+  requireService: (key: string, where: string) => {
+    if (!svc.on) throw new Error(`${key} off: ${where}`)
+  },
+}))
 vi.mock('web-push', () => ({ default: { sendNotification } }))
 
 // A stand-in for the app's database: only the core query builder calls `notify` makes.
@@ -118,5 +124,16 @@ describe('notify', () => {
     await notify({ devices: [device('d1')], title: 'Hi', dedupeKey: 'k' })
     // One prune of old deliveries (the first keyed run), then the release of this one.
     expect(state.deletes).toEqual(['delivery', 'delivery'])
+  })
+})
+
+describe('with Notifications off (RFC 0127)', () => {
+  it('notify refuses instead of quietly sending nothing', async () => {
+    svc.on = false
+    try {
+      await expect(notify({ title: 'Hi', to: 'a1' })).rejects.toThrow('notifications off: notify')
+    } finally {
+      svc.on = true
+    }
   })
 })

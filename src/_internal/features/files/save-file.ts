@@ -4,6 +4,7 @@ import { filesDriver } from './drivers'
 import { buildFileKey, newFileId, sanitizeFilename, validateUpload } from './lib'
 import { files } from './schema'
 import { toFileRef, type FileRef, type SaveFileArgs } from './types'
+import { requireService } from '@internal/features/services'
 
 /**
  * Server-side write (RFC 0073 §5.1) — for files the app itself produces: a PDF invoice, a CSV
@@ -14,6 +15,7 @@ import { toFileRef, type FileRef, type SaveFileArgs } from './types'
  * file written outside the plugin is gone by the next request.
  */
 export async function saveFile(args: SaveFileArgs): Promise<FileRef> {
+  requireService('files', 'saveFile')
   const visibility = args.visibility ?? 'private'
   const filename = sanitizeFilename(args.filename)
   const data = Buffer.isBuffer(args.data) ? args.data : Buffer.from(args.data as Uint8Array | string)

@@ -1,6 +1,6 @@
 /**
  * Builds the database in DATABASE_URL from this api's migration files, by the rules every Sapilon
- * server uses: the platform's own migrations (`src/_internal/db/`) first, then the app's (`db/`),
+ * server uses: the platform's own migrations (`src/_internal/db/`), then each service's (`src/_internal/db/<service>/`, listed in `src/services.json`), then the app's (`db/`),
  * each by file name, each in its own transaction, recorded in `sapilon_migrations`. A migration
  * whose every schema statement creates something already there is recorded rather than failed (its
  * backfill still runs); one that is only partly there fails. `scripts/test-api.sh` runs this on its
@@ -33,6 +33,17 @@ function list(dir: string, prefix: string): Migration[] {
     .map((f) => ({ name: `${prefix}${f}`, file: path.join(dir, f) }))
 }
 
+function serviceKeys(): string[] {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(API_ROOT, 'src/services.json'), 'utf8')) as { services?: unknown }
+    return Array.isArray(raw.services)
+      ? raw.services.filter((k): k is string => typeof k === 'string' && /^[a-z][a-z0-9-]*$/.test(k))
+      : []
+  } catch {
+    return []
+  }
+}
+
 const isDataStatement = (stmt: string) => DATA_STATEMENT.test(stmt.replace(/^(\s*--[^\n]*\n)*\s*/, ''))
 
 const checksum = (sql: string) => createHash('sha256').update(sql.replace(/\r\n/g, '\n').trimEnd()).digest('hex')
@@ -62,6 +73,8 @@ async function runStatements(client: Client, statements: string[]): Promise<bool
 async function main() {
   const migrations = [
     ...list(path.join(API_ROOT, 'src/_internal/db'), 'platform/'),
+    // Each service in src/services.json (RFC 0127), in file order, before the app's own.
+    ...serviceKeys().flatMap((key) => list(path.join(API_ROOT, 'src/_internal/db', key), `platform/${key}/`)),
     ...list(path.join(API_ROOT, 'db'), ''),
   ]
   const client = new Client({ connectionString: process.env.DATABASE_URL })

@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   allowed: true,
   throws: false,
   calls: [] as unknown[][],
+  servicesOn: true,
+  reported: [] as unknown[][],
   studio: { publicKeys: {} as Record<string, string>, audience: 'shop:prod' },
 }))
 vi.mock('@/app', () => ({ logger: { debug: vi.fn() } }))
@@ -17,6 +19,13 @@ vi.mock('@/config', () => ({
       return state.studio
     },
   },
+}))
+vi.mock('@internal/features/services', () => ({
+  isServiceOn: () => state.servicesOn,
+  serviceName: () => 'Notifications',
+}))
+vi.mock('@internal/app/monitor-reporter', () => ({
+  reportServiceOff: (...args: unknown[]) => state.reported.push(args),
 }))
 vi.mock('./session-token', () => ({
   verifySessionToken: () => ({
@@ -55,6 +64,7 @@ const openapi = {
         'x-access': { action: 'edit', resource: 'report/{id}' },
       },
     },
+    '/ping': { get: { operationId: 'ping', security: [{ bearerAuth: [] }], 'x-service': 'notifications' } },
     '/open': { get: { operationId: 'open', security: [{ bearerAuth: [] }] } },
     '/people': { get: { operationId: 'people', security: [{ bearerAuth: [] }], 'x-studio': true } },
   },
@@ -100,6 +110,23 @@ describe('authMiddleware x-access', () => {
   it('does not consult access on a route without x-access', async () => {
     const { next } = await run('GET', '/open')
     expect(state.calls).toEqual([])
+    expect(next).toHaveBeenCalledWith()
+  })
+})
+
+describe('authMiddleware x-service (RFC 0127)', () => {
+  beforeEach(() => Object.assign(state, { servicesOn: true, reported: [] }))
+
+  it('answers 409 service_off, and reports it, while the service is off', async () => {
+    state.servicesOn = false
+    const { res, next } = await run('GET', '/ping')
+    expect(res.status).toHaveBeenCalledWith(409)
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'service_off', service: 'notifications' }))
+    expect(state.reported).toHaveLength(1)
+    expect(next).not.toHaveBeenCalled()
+  })
+  it('lets the request through while the service is on', async () => {
+    const { next } = await run('GET', '/ping')
     expect(next).toHaveBeenCalledWith()
   })
 })

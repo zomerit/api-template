@@ -4,6 +4,7 @@ import { filesDriver } from './drivers'
 import { buildFileKey, newFileId, sanitizeFilename, sweepAbandonedUploadsInBackground, validateUpload } from './lib'
 import { files } from './schema'
 import type { CreateUploadArgs, CreateUploadResult } from './types'
+import { requireService } from '@internal/features/services'
 
 /**
  * Step one of a direct browser upload (RFC 0073 §5.1): validate, reserve the row, and hand
@@ -17,6 +18,7 @@ import type { CreateUploadArgs, CreateUploadResult } from './types'
  * URLs, your feature code decides who may ask.
  */
 export async function createUpload(args: CreateUploadArgs): Promise<CreateUploadResult> {
+  requireService('files', 'createUpload')
   const visibility = args.visibility ?? 'private'
   const filename = sanitizeFilename(args.filename)
 

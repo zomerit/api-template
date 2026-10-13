@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { filesDriver } from './drivers'
 import { fileNotFound } from './errors'
 import { files } from './schema'
+import { requireService } from '@internal/features/services'
 
 /**
  * Removes the object and its row together (RFC 0073 §5.1) — delete-with-record, so a deleted
@@ -13,6 +14,7 @@ import { files } from './schema'
  * check comes before this call.
  */
 export async function deleteFile(fileId: string): Promise<void> {
+  requireService('files', 'deleteFile')
   const [row] = await db.select().from(files).where(eq(files.id, fileId)).limit(1)
   if (!row) throw fileNotFound()
 

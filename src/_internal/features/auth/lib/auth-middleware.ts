@@ -2,6 +2,8 @@ import { logger } from '@/app'
 import { config } from '@/config'
 import { canAccount, isAccessEnabled } from '@internal/features/access'
 import { validateAccessOperations } from '@internal/features/access/lib/validate-operations'
+import { isServiceOn, serviceName } from '@internal/features/services'
+import { reportServiceOff } from '@internal/app/monitor-reporter'
 import { createOperationMatcher, type OperationMatch } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
@@ -21,6 +23,18 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
     if (!found) return next()
     req.operationMatch = found
     const operation = found.operation
+
+    // 1b. A service that is off answers 409 before anything else (RFC 0127 §6.4) — the web app and
+    // the agent see why, instead of a bare 404.
+    const service = operation['x-service']
+    if (service && !isServiceOn(service)) {
+      reportServiceOff(service, `${req.method} ${found.apiPath}`)
+      return res.status(409).json({
+        code: 'service_off',
+        service,
+        message: `${serviceName(service)} is off for this project. Ask the user to turn it on with request_service.`,
+      })
+    }
 
     // 2. Check if auth is required: only when `security` lists bearerAuth.
     if (!(operation.security ?? []).some((s) => s.bearerAuth)) return next()
