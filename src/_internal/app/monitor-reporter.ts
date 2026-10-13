@@ -113,3 +113,37 @@ export function reportServerError(err: unknown, req: Request, routeOverride?: st
     logger.warn('monitor report failed (non-fatal):', reportErr)
   }
 }
+
+/**
+ * Report code that used a service the project has turned off (RFC 0127 §6.4). Same wire shape as
+ * a route error, with `errorType: 'ServiceOffError'` and the `service` key, so Monitor can open an
+ * incident with a **Turn on** action. Silent without ingest config; the dedupe window applies.
+ */
+export function reportServiceOff(service: string, where: string): void {
+  const config = readConfig()
+  if (!config) return
+
+  try {
+    if (throttled(`ServiceOffError|${service}`)) return
+    const message = `${service} is off for this project, so ${where} can't run.`
+    void fetch(config.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-sapilon-monitor-key': config.key },
+      body: JSON.stringify({
+        source: 'api',
+        app: 'api',
+        environment: config.environment,
+        errorType: 'ServiceOffError',
+        message: message.slice(0, 500),
+        frames: [],
+        service,
+        context: { route: `service:${service}`, method: 'CALL' },
+        commitSha: config.commitSha,
+      }),
+    }).catch((reportErr) => {
+      logger.warn('monitor report failed (non-fatal):', reportErr)
+    })
+  } catch (reportErr) {
+    logger.warn('monitor report failed (non-fatal):', reportErr)
+  }
+}

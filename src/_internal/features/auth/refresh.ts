@@ -2,6 +2,7 @@ import { logger } from '@/app'
 import { config } from '@/config'
 import { HttpResponse, HttpStatus, RefreshRequest, RefreshResponse } from '@/generated'
 import { AccountSuspendedError } from '@internal/features/access/errors'
+import { activeServices } from '@internal/features/services'
 import { errors } from 'openid-client'
 import { clearRefreshCookie, keepRefreshCookie, openRefreshToken, readRefreshCookie, signSessionToken } from './lib'
 import { sessionFromIdToken } from './lib/sign-in-with-code'
@@ -34,7 +35,7 @@ export default async (req: RefreshRequest): Promise<RefreshResponse> => {
     const session = await sessionFromIdToken(tokens.id_token)
     logger.info(`SIGNIN: Session refreshed for '${session.email}'.`)
     return new HttpResponse(HttpStatus.OK, {
-      body: { token: signSessionToken(session) },
+      body: { token: signSessionToken(session), services: activeServices() },
       // Only a provider that rotates refresh tokens returns a new one; otherwise the cookie stands.
       headers: keepRefreshCookie(tokens.refresh_token, req.headers),
     })

@@ -1,6 +1,7 @@
 import { logger } from '@/app'
 import { HttpResponse, HttpStatus, SessionRequest, SessionResponse } from '@/generated'
 import { AccountSuspendedError } from '@internal/features/access/errors'
+import { activeServices } from '@internal/features/services'
 import { keepRefreshCookie, signSessionToken, verifySessionExchangeToken } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
@@ -16,7 +17,7 @@ export default async (req: SessionRequest): Promise<SessionResponse> => {
       const { session, refreshToken } = await signInWithAuthorizationCode(code, codeVerifier)
       // The refresh cookie keeps the user signed in past this session (RFC 0103).
       return new HttpResponse(HttpStatus.OK, {
-        body: { token: signSessionToken(session) },
+        body: { token: signSessionToken(session), services: activeServices() },
         headers: keepRefreshCookie(refreshToken, req.headers),
       })
     } catch (error) {
@@ -42,5 +43,5 @@ export default async (req: SessionRequest): Promise<SessionResponse> => {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Session expired')
   }
 
-  return { token: signSessionToken(session) }
+  return { token: signSessionToken(session), services: activeServices() }
 }

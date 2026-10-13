@@ -60,5 +60,7 @@ export default defineConfig({
     __COMMIT_HASH__: JSON.stringify(commitHash()),
     // The access model (RFC 0112) reads this, not the file: the deployed server has `dist/`, not `src/`.
     __ACCESS_JSON__: JSON.stringify(existsSync('src/access.json') ? readFileSync('src/access.json', 'utf8') : ''),
+    // The services this app uses (RFC 0127), baked for the same reason. '' = legacy mode.
+    __SERVICES_JSON__: JSON.stringify(existsSync('src/services.json') ? readFileSync('src/services.json', 'utf8') : ''),
   },
 })
