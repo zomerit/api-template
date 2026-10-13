@@ -95,6 +95,21 @@ Flag columns holding confidential unencrypted material (emails, national IDs, pa
 
 Never key an app table on the Cognito `sub` claim — it changes across environments. Keep an app-local `users` table with its own UUID primary key, `sub` as a mapped/updatable column.
 
+## Services — which are on (RFC 0127)
+
+`api/src/services.json` lists the services this app uses (`{ "services": ["files"] }`). **Sapilon is its only
+writer** — never edit it; any change you make to it is reverted. A project without the file is older than
+services: Files and Notifications stay on there and nothing can be turned on or off yet.
+
+- The **Services block** of your context says which services are on. A service that is off throws
+  **`ServiceOffError`** (`code: 'service_off'`) from its plugin, and its routes answer **409** `service_off`;
+  the error is also reported to Monitor, where the user can turn the service on.
+- **Before writing code that uses a service that is off, call `request_service({ service, reason })`** and wait.
+  The user sees a card (what it is for, what it costs, how many tables it adds) and turns it on, or says
+  "declined" — then build without it or say plainly what cannot be done. One service per call.
+- Turning a service on is one commit by Sapilon that adds it to `services.json`; its tables, routes and
+  provisioning follow from that commit. Turning it off keeps its data.
+
 ## Files — the File service plugin (RFC 0073)
 
 To store or serve files, use **`_internal/features/files`** — never anything else:
@@ -119,7 +134,7 @@ content meant for public pages (product photos, brochures); `'tmp'` files expire
 automatically. Size/type/quota limits come from service config and are enforced at presign
 time — surface the thrown error's message to the user, it is already friendly.
 
-The service does **not** have to be enabled for file features to work. Where no storage has
+**Requires the Files service** (when it is off, call `request_service`). Where no storage has
 been provisioned — the Build server, a local checkout — the plugin falls back to a local
 transport that keeps objects on disk and serves them from api routes, so the same code runs
 unchanged once the service is enabled. Never work around a missing capability by inventing a
@@ -127,7 +142,8 @@ URL or writing bytes yourself: if a call throws, the message says what is wrong.
 
 ## Notifications — the Notifications service plugin (RFC 0107)
 
-To tell users something happened while the app is closed or the screen is off, use
+**Requires the Notifications service** (when it is off, call `request_service`). To tell users something
+happened while the app is closed or the screen is off, use
 **`_internal/features/notifications`** — never anything else:
 
 - **`notify({ to, title, body?, url?, tag?, dedupeKey?, ttlSeconds?, urgency?, requireInteraction? })`**
