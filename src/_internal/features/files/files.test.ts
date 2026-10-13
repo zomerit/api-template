@@ -82,10 +82,13 @@ import { deleteFile } from './delete-file'
 import { LocalFilesDriver } from './drivers/local-driver'
 import { getFile, getFileUrl } from './get-file-url'
 import { saveFile } from './save-file'
+import { resetServices } from '../services'
 
 const driver = new LocalFilesDriver()
 
 beforeEach(() => {
+  // The plugin refuses to run while Files is off (RFC 0127); a project's services.json must not decide this suite.
+  resetServices(['files'])
   state.usedBytes = '0'
   state.rows = []
   Object.assign(filesConfig, { maxSizeMb: 25, quotaGb: 10, allowedContentTypes: FILES_DEFAULT_ALLOWED_CONTENT_TYPES })
