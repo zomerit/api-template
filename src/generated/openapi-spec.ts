@@ -215,10 +215,17 @@ export const openapi = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['token'],
+                  required: ['token', 'services'],
                   properties: {
                     token: {
                       type: 'string',
+                    },
+                    services: {
+                      type: 'array',
+                      description: 'The services that are on for this project (RFC 0127).',
+                      items: {
+                        type: 'string',
+                      },
                     },
                   },
                 },
@@ -265,10 +272,17 @@ export const openapi = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['token'],
+                  required: ['token', 'services'],
                   properties: {
                     token: {
                       type: 'string',
+                    },
+                    services: {
+                      type: 'array',
+                      description: 'The services that are on for this project (RFC 0127).',
+                      items: {
+                        type: 'string',
+                      },
                     },
                   },
                 },
@@ -526,6 +540,7 @@ export const openapi = {
     '/api/notifications/push-key': {
       get: {
         operationId: 'notifications/get-push-key',
+        'x-service': 'notifications',
         summary: 'The public key a device subscribes to push with',
         security: [
           {
@@ -558,6 +573,7 @@ export const openapi = {
     '/api/notifications/devices': {
       post: {
         operationId: 'notifications/register-push-device',
+        'x-service': 'notifications',
         summary: 'Register (or refresh) this device for push, for the caller',
         description:
           'Keyed by the endpoint — a device already registered, even for another account, is updated and moves to the caller.',
@@ -620,6 +636,7 @@ export const openapi = {
     '/api/notifications/devices/remove': {
       post: {
         operationId: 'notifications/unregister-push-device',
+        'x-service': 'notifications',
         summary: 'Stop pushing to this device',
         description: "Removes the caller's device with this endpoint; succeeds when there is none.",
         security: [
@@ -650,6 +667,102 @@ export const openapi = {
           },
         },
         tags: ['Notifications'],
+      },
+    },
+    '/api/tours/progress': {
+      get: {
+        operationId: 'tours/get-tour-progress',
+        summary: "The caller's progress with each Quick help tour",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['items'],
+                  properties: {
+                    items: {
+                      type: 'array',
+                      items: {
+                        $ref: '#/components/schemas/TourProgress',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        tags: ['Tours'],
+      },
+    },
+    '/api/tours/progress/{tourId}': {
+      put: {
+        operationId: 'tours/put-tour-progress',
+        summary: "Record the caller's progress with one tour",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'tourId',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              maxLength: 64,
+              pattern: '^[a-z0-9]+(-[a-z0-9]+)*$',
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['version', 'status', 'variant'],
+                properties: {
+                  version: {
+                    type: 'integer',
+                    minimum: 1,
+                    maximum: 1000,
+                  },
+                  status: {
+                    type: 'string',
+                    enum: ['started', 'completed', 'skipped', 'declined'],
+                  },
+                  step: {
+                    type: 'string',
+                    maxLength: 64,
+                    nullable: true,
+                  },
+                  variant: {
+                    type: 'string',
+                    enum: ['desktop', 'mobile'],
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '204': {
+            description: 'Saved',
+          },
+          '400': {
+            description: 'Not a valid tour id or progress.',
+          },
+        },
+        tags: ['Tours'],
       },
     },
     '/api/access/me': {
@@ -2103,6 +2216,47 @@ export const openapi = {
         },
         tags: ['Access'],
       },
+      delete: {
+        operationId: 'access/delete-access-person',
+        'x-studio': true,
+        summary: 'Delete a person',
+        description:
+          "Needs `edit` on `access`. Removes the account, its roles, exceptions and sign-in; the audit trail stays. The last active admin, yourself, and an account the app's own records still point at can't be deleted — 409 (suspend the last instead).",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        responses: {
+          '204': {
+            description: 'Deleted',
+          },
+          '403': {
+            description: 'Forbidden',
+          },
+          '404': {
+            description: 'No such account, or this app has no access model.',
+          },
+          '409': {
+            description: 'A guardrail refused the change.',
+          },
+          '502': {
+            description: 'The sign-in service could not be reached.',
+          },
+        },
+        tags: ['Access'],
+      },
     },
     '/api/access/people/{id}/roles': {
       put: {
@@ -2860,6 +3014,34 @@ export const openapi = {
             nullable: true,
             description:
               'A finished upload (POST /files/uploads) to make the profile photo — null removes the photo. The previous photo is deleted.',
+          },
+        },
+      },
+      TourProgress: {
+        type: 'object',
+        required: ['tourId', 'version', 'status', 'step', 'variant', 'updatedAt'],
+        properties: {
+          tourId: {
+            type: 'string',
+          },
+          version: {
+            type: 'integer',
+          },
+          status: {
+            type: 'string',
+            enum: ['started', 'completed', 'skipped', 'declined'],
+          },
+          step: {
+            type: 'string',
+            nullable: true,
+          },
+          variant: {
+            type: 'string',
+            enum: ['desktop', 'mobile'],
+          },
+          updatedAt: {
+            type: 'string',
+            format: 'date-time',
           },
         },
       },

@@ -20,6 +20,8 @@ import test_accounts from '../_internal/features/auth/test-accounts'
 import get_push_key from '../_internal/features/notifications/get-push-key'
 import register_push_device from '../_internal/features/notifications/register-push-device'
 import unregister_push_device from '../_internal/features/notifications/unregister-push-device'
+import get_tour_progress from '../_internal/features/tours/get-tour-progress'
+import put_tour_progress from '../_internal/features/tours/put-tour-progress'
 import get_my_access from '../_internal/features/access/get-my-access'
 import get_access_catalog from '../_internal/features/access/get-access-catalog'
 import list_access_roles from '../_internal/features/access/list-access-roles'
@@ -35,6 +37,7 @@ import check_access from '../_internal/features/access/check-access'
 import get_access_studio from '../_internal/features/access/get-access-studio'
 import list_access_people from '../_internal/features/access/list-access-people'
 import get_access_person from '../_internal/features/access/get-access-person'
+import delete_access_person from '../_internal/features/access/delete-access-person'
 import put_access_person_roles from '../_internal/features/access/put-access-person-roles'
 import suspend_access_person from '../_internal/features/access/suspend-access-person'
 import restore_access_person from '../_internal/features/access/restore-access-person'
@@ -63,6 +66,8 @@ export const handlers = {
   'notifications/get-push-key': get_push_key,
   'notifications/register-push-device': register_push_device,
   'notifications/unregister-push-device': unregister_push_device,
+  'tours/get-tour-progress': get_tour_progress,
+  'tours/put-tour-progress': put_tour_progress,
   'access/get-my-access': get_my_access,
   'access/get-access-catalog': get_access_catalog,
   'access/list-access-roles': list_access_roles,
@@ -78,6 +83,7 @@ export const handlers = {
   'access/get-access-studio': get_access_studio,
   'access/list-access-people': list_access_people,
   'access/get-access-person': get_access_person,
+  'access/delete-access-person': delete_access_person,
   'access/put-access-person-roles': put_access_person_roles,
   'access/suspend-access-person': suspend_access_person,
   'access/restore-access-person': restore_access_person,

@@ -13,6 +13,15 @@ export type AccountUpdateArgs = {
   photoFileId?: string | null
 }
 
+export type TourProgress = {
+  tourId: string
+  version: number
+  status: 'started' | 'completed' | 'skipped' | 'declined'
+  step: string | null
+  variant: 'desktop' | 'mobile'
+  updatedAt: string
+}
+
 export type GetAccountRequest = HttpRequest & {
   params: never
   body: never
@@ -102,6 +111,8 @@ export type SessionRequest = HttpRequest & {
 
 export type SessionDto = {
   token: string
+  /** The services that are on for this project (RFC 0127). */
+  services: string[]
 }
 export type SessionResponse = SessionDto | HttpResponse
 
@@ -112,6 +123,8 @@ export type RefreshRequest = HttpRequest & {
 
 export type RefreshDto = {
   token: string
+  /** The services that are on for this project (RFC 0127). */
+  services: string[]
 }
 export type RefreshResponse = RefreshDto | HttpResponse
 
@@ -227,6 +240,31 @@ export type UnregisterPushDeviceRequest = HttpRequest & {
 
 export type UnregisterPushDeviceDto = unknown
 export type UnregisterPushDeviceResponse = UnregisterPushDeviceDto | HttpResponse
+
+export type GetTourProgressRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetTourProgressDto = {
+  items: TourProgress[]
+}
+export type GetTourProgressResponse = GetTourProgressDto | HttpResponse
+
+export type PutTourProgressRequest = HttpRequest & {
+  params: {
+    tourId: string
+  }
+  body: {
+    version: number
+    status: 'started' | 'completed' | 'skipped' | 'declined'
+    step?: string | null
+    variant: 'desktop' | 'mobile'
+  }
+}
+
+export type PutTourProgressDto = unknown
+export type PutTourProgressResponse = PutTourProgressDto | HttpResponse
 
 export type GetMyAccessRequest = HttpRequest & {
   params: never
@@ -587,6 +625,16 @@ export type GetAccessPersonDto = {
   }[]
 }
 export type GetAccessPersonResponse = GetAccessPersonDto | HttpResponse
+
+export type DeleteAccessPersonRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type DeleteAccessPersonDto = unknown
+export type DeleteAccessPersonResponse = DeleteAccessPersonDto | HttpResponse
 
 export type PutAccessPersonRolesRequest = HttpRequest & {
   params: {
