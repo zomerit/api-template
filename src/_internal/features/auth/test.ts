@@ -3,6 +3,7 @@ import { config } from '@/config'
 import { ENVIRONMENT_DEVELOPMENT } from '@/constants'
 import { getOrCreateAccount } from '@/features'
 import { addAccountToRole, resolveSessionRoles } from '@internal/features/access'
+import { activeServices } from '@internal/features/services'
 import { createSession, signSessionToken } from './lib'
 
 export default async (req: TestRequest): Promise<TestResponse> => {
@@ -33,5 +34,6 @@ export default async (req: TestRequest): Promise<TestResponse> => {
 
   const token = signSessionToken(session)
 
-  return { token }
+  // The services too, like a real sign-in: without them the web assumes every service is on.
+  return { token, services: activeServices() }
 }

@@ -4,6 +4,7 @@ import express, { Request, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
 import { logger } from './logger'
 import { AccessDeniedError, AccountSuspendedError } from '@internal/features/access/errors'
+import { ServiceOffError } from '@internal/features/services/errors'
 import { reportServerError } from './monitor-reporter'
 
 /**
@@ -103,6 +104,15 @@ function handleRouteError(error: unknown, req: Request, res: Response, found: Op
   // Sign-in or refresh met a suspended account (RFC 0124 §8.3).
   if (error instanceof AccountSuspendedError) {
     sendIfOpen(res, HttpStatus.FORBIDDEN, 'This account is suspended')
+    return
+  }
+  // A handler reached a service that is off (RFC 0127 §6.4) — the same 409 the `x-service` gate
+  // answers. A client condition, not a server fault: `requireService` already reported it to Monitor.
+  if (error instanceof ServiceOffError) {
+    logger.warn(`Router: ${error.message} → [${req.method}] ${req.path} ${error.status}`)
+    if (!res.headersSent) {
+      res.status(error.status).json({ code: error.code, service: error.service, message: error.message })
+    }
     return
   }
   logger.error('Router error:', error)
