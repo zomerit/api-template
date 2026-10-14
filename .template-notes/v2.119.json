@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.119",
+  "released": "2026-10-14",
+  "impact": "internal",
+  "title": "Clearer Migration Guide Docs",
+  "summary": "This release improves the internal migration guide for an earlier update, making it easier for teams to follow when upgrading.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Migration guide updated to be clearer and easier to follow"
+    }
+  ],
+  "breaking": []
+}
