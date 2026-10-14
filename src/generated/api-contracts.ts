@@ -177,7 +177,11 @@ export type TestRequest = HttpRequest & {
   }
 }
 
-export type TestDto = unknown
+export type TestDto = {
+  token: string
+  /** The services that are on for this project (RFC 0127). */
+  services: string[]
+}
 export type TestResponse = TestDto | HttpResponse
 
 export type TestAccountsRequest = HttpRequest & {

@@ -428,6 +428,26 @@ export const openapi = {
         responses: {
           '200': {
             description: 'Test authentication',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['token', 'services'],
+                  properties: {
+                    token: {
+                      type: 'string',
+                    },
+                    services: {
+                      type: 'array',
+                      description: 'The services that are on for this project (RFC 0127).',
+                      items: {
+                        type: 'string',
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
         tags: ['Auth'],
