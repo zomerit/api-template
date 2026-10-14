@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.117",
+  "released": "2026-10-14",
+  "impact": "visible",
+  "title": "Smarter service errors and test sign-in",
+  "summary": "The app now correctly handles disabled-service errors without treating them as server faults, and the test sign-in endpoint returns which services are active, matching real sign-in behaviour.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Disabled-service errors are no longer logged as server faults or sent to monitoring"
+    },
+    {
+      "kind": "improvement",
+      "text": "Test sign-in now returns the list of active services, just like a real sign-in"
+    }
+  ],
+  "breaking": []
+}
