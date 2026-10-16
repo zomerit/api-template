@@ -155,11 +155,55 @@ happened while the app is closed or the screen is off, use
   device — e.g. a reminder at 09:30 _in each device's own_ `timeZone`.
 - **`removePushDevices(accountId)`** when an account is deleted.
 
-`notify` sends now; an app that notifies at a time keeps its own schedule (a background job)
+`notify` sends now; an app that notifies at a time defines a scheduled job (Background jobs, below)
 and calls it when something is due. It never throws for a failing device. Where push isn't
 set up (the Build server, a local checkout) it logs what it would have sent and returns
 `{ sent: 0 }`, so the same code runs unchanged. Never add a push SDK (Firebase, OneSignal),
 VAPID keys, or a device table of your own — the plugin owns `notification_devices`.
+
+## Email — the Email service plugin (RFC 0132)
+
+**Requires the Email service** (when it is off, call `request_service`). To send the app's own mail
+(receipts, invitations, notices), use **`_internal/features/email`** — never anything else:
+
+- **`emailLayout({ title, body, button?, preheader?, footer? })`** returns `{ html, text }` in the
+  platform's mail layout. Write `body` as Markdown (paragraphs, **bold**, _italic_, links, lists) —
+  never table HTML of your own.
+- **`sendEmail({ to, cc?, bcc?, subject, html?, text?, replyTo?, from?, tag?, dedupeKey? })`** returns
+  `{ id, status }`. `from` is `{ name?, local? }`: the domain is always the project's. Give anything sent
+  from a job or a retry a `dedupeKey` (sent once). At most 50 recipients a message: mail to many people
+  goes from Background jobs, one message per job.
+- **Where mail goes:** the Build Server and a local checkout capture it (`captured`, never sent; the
+  Studio shows it); Rehearsal delivers only to people in the project (`held` otherwise), so a test
+  recipient must be a project member; Live delivers. An address that bounced or complained is skipped
+  (`suppressed`), not an error.
+- Errors throw `EmailError` with a `code`: `invalid_address`, `too_many_recipients`, `content_too_large`,
+  `daily_limit_reached`, `sending_paused`, `email_unavailable`.
+- No attachments: link a file with `getFileUrl` instead. Never add an email SDK, SMTP settings or a
+  provider key. In tests use `setEmailTransportForTests(fake)`.
+
+## Background jobs — the jobs plugin (RFC 0133)
+
+**Requires the Background jobs service** (when it is off, call `request_service`). Work later, on a
+schedule, or outside the request goes through **`_internal/features/jobs`** — never anything else:
+
+- **`defineJob({ name, run, retries?, timeoutSeconds?, concurrency?, schedule? })`** in the feature that
+  owns it; list every job in **`src/jobs.ts`** (`export const jobs = [...]`) — a job not listed there
+  never runs. `run(payload, ctx)` gets `ctx.runId`, `ctx.attempt`, `ctx.signal` (aborted at the timeout)
+  and `ctx.log`. `schedule` is `{ cron: '0 9 * * 1', timeZone: 'Europe/Amsterdam' }` or
+  `{ every: '15 minutes' }`; a scheduled job takes no payload.
+- **`job.run(payload, { delay?, at?, dedupeKey? })`** queues a run and returns at once;
+  `job.cancel(runId)` cancels one not yet started.
+- **Rules:** handlers are idempotent (a run may happen twice); pass ids, not records (64 KB at most);
+  anything that may take more than a few seconds runs in a job, never in the request; work longer than
+  15 minutes is split into jobs that queue the next; per-user times are one frequent job that finds
+  what is due, never a schedule per user. Never `setTimeout`, `setInterval`, `node-cron` or a queue SDK
+  for app work.
+- Retries back off (30 s, 2 min, 10 min, 30 min, then hourly); a run out of attempts is dead and shows
+  in Monitor. The Build Server runs jobs only while it is awake.
+- Tests: call `job.definition.run(payload, ctx)` directly, or `drainForTests()` to run queued jobs.
+- The older `src/features/jobs` (`job/*` events) is legacy: keep it working where it exists, write new
+  work with `defineJob`.
 
 ## AI — the AI service plugin (RFC 0049)
 
@@ -190,17 +234,53 @@ To call an AI model (Claude or OpenAI), use **`_internal/features/ai`** — neve
 Rules: never add a model SDK with its own key, never call a model provider directly, never put a model
 key in `.env`. In tests, replace the client with `setAiClientForTests(fake)`; no test calls the real service.
 
+## Live updates — the live plugin (RFC 0134)
+
+**Requires the Live updates service** (when it is off, call `request_service`). To make pages change the
+moment the data does, use **`_internal/features/live`** — never anything else:
+
+- Declare who may listen in **`src/live.ts`**:
+  ``export const channels = [defineChannel('board/:id', (req, { id }) => can(req, 'view', `board/${id}`))]``.
+  The channel `me` (the signed-in account's own) is built in.
+- After the change is committed, **`live.publish('board/42', { type: 'card-moved', id })`**, or
+  **`live.publishToAccount(accountId, event)`** for `me`.
+- **Events are hints**: send `{ type, id }` and let the page fetch through the api. Never put the record,
+  or anything a listener may not read, in an event. A channel is at most four parts of letters, digits
+  and dashes; an event at most 8 KB. A failed delivery is logged, never thrown; missed events are not
+  replayed (pages refetch on reconnect).
+- Never add a WebSocket server, Socket.IO, Pusher or Ably. In tests use `setChannelsForTests([...])`.
+
+## AI search — the search plugin (RFC 0136)
+
+**Requires the AI search service** (and so AI and Background jobs; when it is off, call
+`request_service`). To find records by meaning as well as by exact words, use
+**`_internal/features/search`** — never anything else:
+
+- Declare what is searchable in **`src/search.ts`**:
+  `defineCollection({ name: 'tickets', load: async ({ ids, after }) => [{ id, title, text, url, metadata }] })`
+  — `load` returns just `ids`, or everything after `after` ordered by id, at most 100 a page.
+- Call **`search.index('tickets', id)`** after every save and **`search.remove('tickets', id)`** after every
+  delete; indexing runs in the background.
+- **`search.query(text, { allowed, collections?, metadata?, limit? })`** returns `{ mode, hits }`, best
+  first. **`allowed` is required**: pass `await allowedIds(req, 'view', 'ticket')`, so nobody sees a hit
+  they can't open. `mode: 'text'` means the AI budget is out and only exact words matched.
+- For "ask your data", retrieve with `query`, then call `ai.client()` with the hits as context and ask for
+  citations by id. Never send whole tables to the model.
+- Never add a vector database, an embeddings SDK or a model key. Plain keyword search without this service
+  is Postgres full-text search (`to_tsvector`, `websearch_to_tsquery`). In tests use
+  `setCollectionsForTests([...])` and `setEmbedderForTests(fake)`.
+
 ## Integrations — the Integrations plugin (RFC 0111)
 
-To use a company's other systems (Slack, Stripe, Google Calendar/Drive/Sheets, Notion, Airtable,
-Dropbox, Telegram, WhatsApp Business) use **`_internal/features/integrations`** — never anything else:
+To use a company's other systems — Slack, Stripe, Google Workspace, Notion, GitHub, Jira, HubSpot, Zendesk,
+Twilio, Shopify and the rest of the Integrations page — use **`_internal/features/integrations`**, never anything else:
 
 - **`integrations.request(key, { method, path, query?, headers?, body? })`** calls the provider's real API
-  as the account the owner connected on the Integrations page, and returns the provider's own
+  as the account the owner connected on Services › Integrations, and returns the provider's own
   `{ status, headers, body }`. Paths are the provider's; the integration's guide in the docs
   (`integrations/<key>`) lists what is reachable — anything else is refused.
 - **`integrations.isConnected(key)`** before you rely on one; when it is false, tell the user to connect
-  it on the Integrations page instead of failing or asking for a key.
+  it on Services › Integrations instead of failing or asking for a key.
 - **`integrations.on(key, eventType, handler)`** receives the provider's events (a Slack mention, a Stripe
   `invoice.paid`, a Telegram message); the route Sapilon calls is already mounted. Register handlers at
   startup, and make them idempotent — `event.id` is stable across retries.
@@ -224,7 +304,7 @@ A key for any other system (a weather API, a payment gateway nobody catalogued) 
 Rules: never ask the user for a key in chat, never write one to `.env`, code, tests or fixtures, and never put
 one in the web app (`VITE_` names are refused: they are published to every visitor). When a name isn't listed
 in the Secrets block of your context, **write the code against `secrets.get`, then tell the user to add that name
-on the Secrets page** (it opens with the name filled in). In tests, set values with
+on Services › Secrets** (it opens with the name filled in). In tests, set values with
 `setSecretsForTests({ NAME: 'x' })`. Names are `UPPER_SNAKE_CASE`. Locally outside the Build Server,
 `process.env.NAME` from the gitignored `.env` is the fallback, so a developer can run the app by hand.
 
