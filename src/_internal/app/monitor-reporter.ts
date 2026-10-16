@@ -147,3 +147,35 @@ export function reportServiceOff(service: string, where: string): void {
     logger.warn('monitor report failed (non-fatal):', reportErr)
   }
 }
+
+/**
+ * RFC 0133 §8 — a background job that gave up (out of attempts). Same shape as a server error, so
+ * Monitor groups repeats of one job and error into one incident; the error's first line is the
+ * message, never the job's payload.
+ */
+export function reportJobFailure(job: string, attempts: number, error: string): void {
+  const config = readConfig()
+  if (!config) return
+  const firstLine = error.split('\n')[0].slice(0, 300)
+  try {
+    if (throttled(`JobDeadError|${job}|${firstLine}`)) return
+    void fetch(config.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-sapilon-monitor-key': config.key },
+      body: JSON.stringify({
+        source: 'api',
+        app: 'api',
+        environment: config.environment,
+        errorType: 'JobDeadError',
+        message: `The job ${job} failed ${attempts} times: ${firstLine}`.slice(0, 500),
+        frames: [],
+        context: { route: `job:${job}`, method: 'JOB' },
+        commitSha: config.commitSha,
+      }),
+    }).catch((reportErr) => {
+      logger.warn('monitor report failed (non-fatal):', reportErr)
+    })
+  } catch (reportErr) {
+    logger.warn('monitor report failed (non-fatal):', reportErr)
+  }
+}

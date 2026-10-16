@@ -2,6 +2,7 @@ import { logger } from '@/app'
 import { config } from '@/config'
 import { HttpResponse, HttpStatus, LogoutRequest, LogoutResponse } from '@/generated'
 import { clearRefreshCookie, encodeAuthState, openRefreshToken, readRefreshCookie, resolveLoginOrigin } from './lib'
+import { readPasswordRefreshToken } from './lib/native-sign-in'
 
 export default async (req: LogoutRequest): Promise<LogoutResponse> => {
   // Sessions are stateless (signed tokens) — there is no server-side session to
@@ -65,8 +66,10 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
  */
 async function revokeRefreshToken(req: LogoutRequest): Promise<void> {
   const sealed = readRefreshCookie(req.headers)
-  const refreshToken = sealed && openRefreshToken(sealed)
-  if (!refreshToken || !config.oidc) return
+  const opened = sealed && openRefreshToken(sealed)
+  if (!opened || !config.oidc) return
+  // A password sign-in's token is marked (RFC 0135 §5.3); the provider revokes the token itself.
+  const refreshToken = readPasswordRefreshToken(opened)?.refreshToken ?? opened
   try {
     await config.oidc.client.revoke(refreshToken, 'refresh_token')
   } catch (error) {

@@ -5,13 +5,24 @@ import { Pool } from 'pg'
 import * as platformSchema from '../db/schema'
 import * as filesSchema from '../features/files/schema'
 import * as notificationsSchema from '../features/notifications/schema'
+import * as emailSchema from '../features/email/schema'
+import * as jobsSchema from '../features/jobs/schema'
+import * as searchSchema from '../features/search/schema'
 import { logger } from './logger'
 
 // The app's tables plus the platform track's (`_internal/db/schema.ts`), which the app's schema
 // does not re-export, plus every service's (RFC 0127) — on or off, so `db.query.files` type-checks in
 // every project. A query against a table of a service that is off fails at runtime; the plugin's
 // own `requireService` has already thrown by then.
-const schema = { ...appSchema, ...platformSchema, ...filesSchema, ...notificationsSchema }
+const schema = {
+  ...appSchema,
+  ...platformSchema,
+  ...filesSchema,
+  ...notificationsSchema,
+  ...emailSchema,
+  ...jobsSchema,
+  ...searchSchema,
+}
 
 export type Db = NodePgDatabase<typeof schema>
 

@@ -98,6 +98,11 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
     const { registerLocalFileRoutes } = await import('@internal/features/files/local-routes')
     registerLocalFileRoutes(app)
   }
+  // RFC 0132 §7 — SES delivery events over SNS, which posts text/plain: ahead of the JSON parser.
+  if (isServiceOn('email')) {
+    const { registerEmailEventRoute } = await import('@internal/features/email/events')
+    registerEmailEventRoute(app)
+  }
 
   // Capture the raw request bytes alongside the parsed body so signature-verified webhook routes
   // can recompute an HMAC over the exact payload. The buffer is already held during parsing —

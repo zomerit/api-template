@@ -14,19 +14,35 @@ function commitHash(): string {
 }
 
 /**
- * `_internal/app/lambda.ts` dispatches background jobs through the project's `src/features/jobs`.
- * A project without that folder gets an empty stand-in, so its Lambda bundle still builds — it
- * simply has no jobs to run.
+ * App files the platform imports when the project has them, and does without otherwise:
+ * `src/features/jobs` (the old `job/*` seam), `src/jobs.ts` (Background jobs, RFC 0133),
+ * `src/live.ts` (Live updates, RFC 0134) and `src/search.ts` (AI search, RFC 0136). A project
+ * without one gets an empty stand-in, so its bundle still builds.
  */
-function optionalJobsModule(): NonNullable<Options['esbuildPlugins']> {
-  if (existsSync('src/features/jobs')) return []
+const OPTIONAL_APP_MODULES: { specifier: string; present: () => boolean; stub: string }[] = [
+  {
+    specifier: '@/features/jobs',
+    present: () => existsSync('src/features/jobs'),
+    stub: 'export const isJobEvent = () => false\nexport const handleJobEvent = async () => {}\n',
+  },
+  { specifier: '@/jobs', present: () => existsSync('src/jobs.ts'), stub: 'export const jobs = []\n' },
+  { specifier: '@/live', present: () => existsSync('src/live.ts'), stub: 'export const channels = []\n' },
+  { specifier: '@/search', present: () => existsSync('src/search.ts'), stub: 'export const collections = []\n' },
+]
+
+function optionalAppModules(): NonNullable<Options['esbuildPlugins']> {
+  const missing = OPTIONAL_APP_MODULES.filter((m) => !m.present())
+  if (missing.length === 0) return []
   return [
     {
-      name: 'optional-jobs-module',
+      name: 'optional-app-modules',
       setup(build) {
-        build.onResolve({ filter: /^@\/features\/jobs$/ }, () => ({ path: 'jobs', namespace: 'optional-jobs' }))
-        build.onLoad({ filter: /.*/, namespace: 'optional-jobs' }, () => ({
-          contents: 'export const isJobEvent = () => false\nexport const handleJobEvent = async () => {}\n',
+        for (const module of missing) {
+          const filter = new RegExp(`^${module.specifier.replace(/[/@]/g, (c) => `\\${c}`)}$`)
+          build.onResolve({ filter }, () => ({ path: module.specifier, namespace: 'optional-app-module' }))
+        }
+        build.onLoad({ filter: /.*/, namespace: 'optional-app-module' }, (args) => ({
+          contents: missing.find((m) => m.specifier === args.path)?.stub ?? '',
           loader: 'ts',
         }))
       },
@@ -52,7 +68,9 @@ export default defineConfig({
   clean: true,
   outDir: 'dist',
   noExternal: localPackages(),
-  esbuildPlugins: optionalJobsModule(),
+  // Loaded lazily and only where installed (iOS screenshots); bundling it drags in its optional peers.
+  external: ['playwright-core'],
+  esbuildPlugins: optionalAppModules(),
   define: {
     // esbuild `define` values must be valid JS literals. The build's version is its commit —
     // package.json's `version` is never bumped, so it would say nothing about what is running.

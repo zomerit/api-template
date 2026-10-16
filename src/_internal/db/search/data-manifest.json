@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "tables": {
+    "search_documents": {
+      "class": "system",
+      "sensitive": ["title", "metadata"]
+    },
+    "search_chunks": {
+      "class": "system",
+      "parent": "search_documents",
+      "sensitive": ["text"]
+    }
+  }
+}

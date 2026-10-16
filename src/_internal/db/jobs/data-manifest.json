@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "tables": {
+    "job_runs": {
+      "class": "system",
+      "sensitive": ["payload", "last_error"]
+    },
+    "job_schedules": {
+      "class": "system"
+    }
+  }
+}

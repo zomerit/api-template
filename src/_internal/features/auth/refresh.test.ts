@@ -2,7 +2,19 @@ import { errors } from 'openid-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpResponse, RefreshRequest } from '@/generated'
 import { sealRefreshToken } from './lib/refresh-cookie'
+import { markPasswordRefreshToken } from './lib/native-sign-in'
 import refresh from './refresh'
+
+const cognito = vi.hoisted(() => ({
+  calls: [] as { username: string; token: string }[],
+  answer: async (): Promise<{ idToken: string; refreshToken?: string }> => ({ idToken: 'id' }),
+}))
+vi.mock('./lib/cognito-password', () => ({
+  refreshWithPasswordFlow: async (username: string, token: string) => {
+    cognito.calls.push({ username, token })
+    return cognito.answer()
+  },
+}))
 
 const state = vi.hoisted(() => ({
   oidc: undefined as undefined | { client: { grant: (body: unknown) => Promise<unknown> } },
@@ -98,5 +110,39 @@ describe('POST /auth/refresh', () => {
   it('503s when OIDC is not configured', async () => {
     state.oidc = undefined
     expect(((await refresh(withCookie())) as HttpResponse).status).toBe(503)
+  })
+
+  describe('a password sign-in’s cookie (RFC 0135)', () => {
+    const passwordCookie = () =>
+      request(`session_refresh=${sealRefreshToken(markPasswordRefreshToken('uuid-1', 'pw-rt'), 'test-secret')}`)
+
+    beforeEach(() => {
+      cognito.calls = []
+      cognito.answer = async () => ({ idToken: 'id' })
+    })
+
+    it('is refreshed through the password flow, not the token grant', async () => {
+      const res = (await refresh(passwordCookie())) as HttpResponse
+      expect(res.status).toBe(200)
+      expect(cognito.calls).toEqual([{ username: 'uuid-1', token: 'pw-rt' }])
+      expect(state.grants).toEqual([])
+    })
+
+    it('401s and clears the cookie when Cognito refuses it', async () => {
+      cognito.answer = async () => {
+        throw Object.assign(new Error('Refresh Token has expired'), { name: 'NotAuthorizedException' })
+      }
+      const res = (await refresh(passwordCookie())) as HttpResponse
+      expect(res.status).toBe(401)
+      expect(res.headers?.['Set-Cookie']).toContain('Max-Age=0')
+    })
+
+    it('503s and keeps the cookie when Cognito does not answer', async () => {
+      cognito.answer = async () => {
+        throw new Error('ECONNRESET')
+      }
+      const res = (await refresh(passwordCookie())) as HttpResponse
+      expect(res.status).toBe(503)
+    })
   })
 })

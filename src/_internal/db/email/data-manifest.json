@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "tables": {
+    "email_messages": {
+      "class": "system",
+      "sensitive": ["to_addresses", "cc_addresses", "bcc_addresses", "body_html", "body_text"]
+    },
+    "email_suppressions": {
+      "class": "system",
+      "parent": "email_messages",
+      "sensitive": ["address"]
+    }
+  }
+}

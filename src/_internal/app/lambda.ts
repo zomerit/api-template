@@ -54,32 +54,25 @@ async function loadJobs(): Promise<JobsModule> {
   return (await import('@/features/jobs')) as JobsModule
 }
 
-/** API Gateway WebSocket events carry a connectionId; HTTP events never do. */
-type WebSocketEvent = { requestContext: { connectionId: string; routeKey: string } }
-
-function isWebSocketEvent(event: unknown): event is WebSocketEvent {
-  const ctx = (event as WebSocketEvent | undefined)?.requestContext
-  return typeof ctx?.connectionId === 'string' && typeof ctx?.routeKey === 'string'
+/** RFC 0133 §6 — the jobs function's wake-ups: `run()`'s async invoke and the Scheduler tick. */
+function isJobsWakeEvent(event: unknown): boolean {
+  const type = (event as { type?: unknown } | null)?.type
+  return type === 'jobs/drain' || type === 'jobs/tick'
 }
 
 export const handler = async (event: APIGatewayProxyEvent, context: Context) => {
+  if (isJobsWakeEvent(event)) {
+    await ensureConfig()
+    const { handleJobsLambdaEvent } = await import('@internal/features/jobs')
+    await handleJobsLambdaEvent(context)
+    return { statusCode: 200 }
+  }
+
   // Handle async background jobs (invoked directly by Lambda InvokeCommand)
   const { isJobEvent, handleJobEvent } = await loadJobs()
   if (isJobEvent(event)) {
     await ensureConfig()
     await handleJobEvent(event as never)
-    return { statusCode: 200 }
-  }
-
-  // API Gateway WebSocket routes are wired to this function, but the Express app
-  // has no WebSocket handling — accept the lifecycle events so connections don't
-  // error, and ignore messages instead of feeding a non-HTTP event shape into
-  // serverless-express.
-  if (isWebSocketEvent(event)) {
-    const routeKey = event.requestContext.routeKey
-    if (routeKey === '$default') {
-      console.warn('WebSocket message received but no handler is implemented — ignoring')
-    }
     return { statusCode: 200 }
   }
 

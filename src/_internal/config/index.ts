@@ -23,6 +23,8 @@ import {
   SSM_PARAM_SAPILON_KEY,
   SSM_PARAM_SECRETS,
   SSM_PARAM_ADMIN_ACCOUNT_IDS,
+  SSM_PARAM_AUTH_PROVIDERS,
+  SSM_PARAM_AUTH_SIGN_UP_MODE,
   SSM_PARAM_SESSION_TTL_SECONDS,
   SSM_PARAM_STUDIO_PUBLIC_KEYS,
   SSM_PARAM_TOKEN_SECRET,
@@ -85,6 +87,14 @@ export type ConfigBase = {
      * `admin-account-ids`, comma-separated; empty by default.
      */
     staffAccountIds: string[]
+    /**
+     * Whether people may create their own accounts (RFC 0121): `invite` unless the owner chose open
+     * sign-up. The iOS app's sign-in screen shows "Create account" only when `open` (RFC 0135 §5.1).
+     * Env `AUTH_SIGN_UP_MODE` or SSM `auth-sign-up-mode`.
+     */
+    signUpMode: 'open' | 'invite'
+    /** The pool's other sign-in providers (`Google`, `Microsoft`, …). Env `AUTH_PROVIDERS` or SSM `auth-providers`. */
+    providers: string[]
   }
   serverTimeZone: number
   databaseUrl: string
@@ -270,6 +280,12 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
         .split(',')
         .map((s: string) => s.trim())
         .filter(Boolean),
+      signUpMode: (envVars.AUTH_SIGN_UP_MODE || ssmParams[SSM_PARAM_AUTH_SIGN_UP_MODE]) === 'open' ? 'open' : 'invite',
+      // `none` is how publish writes "no other providers" (an SSM value can't be empty).
+      providers: String(envVars.AUTH_PROVIDERS || ssmParams[SSM_PARAM_AUTH_PROVIDERS] || '')
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter((s: string) => s && s !== 'none'),
     },
     serverTimeZone: 0, // GMT+0
     databaseUrl: envVars.DATABASE_URL || '',

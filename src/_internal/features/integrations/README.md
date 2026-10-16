@@ -1,8 +1,8 @@
 # Integrations
 
-Use this — and nothing else — to reach Slack, Stripe, Google Calendar/Drive/Sheets, Notion,
-Airtable, Dropbox, Telegram or WhatsApp Business. The owner connects them on the **Integrations**
-page; the app never holds a provider key.
+Use this — and nothing else — to reach Slack, Stripe, Google Workspace, Notion, GitHub, Jira,
+HubSpot, Zendesk, Twilio, Shopify or any other tool on the **Integrations** page. The owner connects
+them there; the app never holds a provider key.
 
 ```ts
 import { integrations, IntegrationError } from '@internal/features/integrations'

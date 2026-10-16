@@ -14,5 +14,11 @@ export const PLATFORM_TABLES = [
   'files', // files
   'notification_deliveries', // notifications
   'notification_devices', // notifications
+  'email_messages', // email
+  'email_suppressions', // email
+  'job_runs', // jobs
+  'job_schedules', // jobs
+  'search_documents', // search
+  'search_chunks', // search
   'sapilon_migrations',
 ] as const

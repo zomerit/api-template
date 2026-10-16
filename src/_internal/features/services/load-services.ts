@@ -7,9 +7,9 @@ import { ServiceOffError, ServicesConfigError } from './errors'
 // `api/src/services.json` — the services this app uses (RFC 0127). Sapilon is its only writer.
 // Absent file → legacy mode: Files and Notifications count as on, AI is on when configured.
 
-export type ServiceKey = 'files' | 'notifications' | 'email' | 'ai'
-/** Catalog order. */
-export const SERVICE_KEYS: readonly ServiceKey[] = ['files', 'notifications', 'email', 'ai']
+export type ServiceKey = 'files' | 'notifications' | 'email' | 'ai' | 'jobs' | 'live' | 'search'
+/** Catalog order — a service after the ones it requires (search needs ai and jobs). */
+export const SERVICE_KEYS: readonly ServiceKey[] = ['files', 'notifications', 'email', 'ai', 'jobs', 'live', 'search']
 
 declare const __SERVICES_JSON__: string
 

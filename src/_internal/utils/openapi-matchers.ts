@@ -21,7 +21,7 @@ export type ApiOperation = {
   /** RFC 0124 — a Sapilon-signed Studio token may open this operation (the people and access-admin ones). */
   'x-studio'?: boolean
   /** RFC 0127 — the service this operation belongs to; answers 409 `service_off` while it is off. */
-  'x-service'?: 'files' | 'notifications' | 'email' | 'ai'
+  'x-service'?: 'files' | 'notifications' | 'email' | 'ai' | 'jobs' | 'live' | 'search'
 }
 
 export type OperationMatch = {

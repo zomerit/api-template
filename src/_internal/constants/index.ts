@@ -25,6 +25,10 @@ export const SSM_PARAM_SESSION_TTL_SECONDS = 'session-ttl-seconds'
 export const SSM_PARAM_REFRESH_TTL_SECONDS = 'refresh-ttl-seconds'
 // Comma-separated account ids that hold the `staff` role (routes marked `x-roles: [staff]`).
 export const SSM_PARAM_ADMIN_ACCOUNT_IDS = 'admin-account-ids'
+// RFC 0135 §5.1 — what the iOS app's sign-in screen offers: `open` or `invite`, and the other
+// providers (comma-separated Cognito provider names). Written by publish from the Authentication page.
+export const SSM_PARAM_AUTH_SIGN_UP_MODE = 'auth-sign-up-mode'
+export const SSM_PARAM_AUTH_PROVIDERS = 'auth-providers'
 // RFC 0062 §5 — comma-separated extra CSP sources a pack/integration needs (0052 seam).
 export const SSM_PARAM_CSP_ALLOWLIST = 'csp-allowlist'
 

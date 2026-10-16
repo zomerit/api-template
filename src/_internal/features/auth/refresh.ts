@@ -5,6 +5,8 @@ import { AccountSuspendedError } from '@internal/features/access/errors'
 import { activeServices } from '@internal/features/services'
 import { errors } from 'openid-client'
 import { clearRefreshCookie, keepRefreshCookie, openRefreshToken, readRefreshCookie, signSessionToken } from './lib'
+import { refreshWithPasswordFlow } from './lib/cognito-password'
+import { markPasswordRefreshToken, readPasswordRefreshToken } from './lib/native-sign-in'
 import { sessionFromIdToken } from './lib/sign-in-with-code'
 
 /**
@@ -28,8 +30,14 @@ export default async (req: RefreshRequest): Promise<RefreshResponse> => {
   const refreshToken = openRefreshToken(sealed)
   if (!refreshToken) return refused(req, 'Session cannot be refreshed')
 
+  // RFC 0135 §5.3 — the iOS app's password sign-in got its refresh token from `InitiateAuth`, and
+  // the cookie says so; it is redeemed the same way it was issued.
+  const passwordFlow = readPasswordRefreshToken(refreshToken)
+
   try {
-    const tokens = await oidc.client.grant({ grant_type: 'refresh_token', refresh_token: refreshToken })
+    const tokens = passwordFlow
+      ? await refreshFromPasswordFlow(passwordFlow)
+      : await oidc.client.grant({ grant_type: 'refresh_token', refresh_token: refreshToken })
     if (!tokens.id_token) return refused(req, 'The identity provider returned no id token')
 
     const session = await sessionFromIdToken(tokens.id_token)
@@ -40,6 +48,10 @@ export default async (req: RefreshRequest): Promise<RefreshResponse> => {
       headers: keepRefreshCookie(tokens.refresh_token, req.headers),
     })
   } catch (error) {
+    if (passwordFlow && isCognitoRefusal(error)) {
+      logger.info(`auth/refresh: refused by the identity provider (${(error as Error).name})`)
+      return refused(req, 'Session expired — please sign in again')
+    }
     // RFC 0124 §8.3 — a suspended person ends here, at the next refresh.
     if (error instanceof AccountSuspendedError) {
       return new HttpResponse(HttpStatus.FORBIDDEN, {
@@ -61,4 +73,19 @@ export default async (req: RefreshRequest): Promise<RefreshResponse> => {
 /** A 401 that also drops the refresh cookie — it will never work again. */
 function refused(req: RefreshRequest, message: string): RefreshResponse {
   return new HttpResponse(HttpStatus.UNAUTHORIZED, { body: message, headers: clearRefreshCookie(req.headers) })
+}
+
+/** A password-flow refresh, shaped like the token grant's answer (a rotated token re-marked). */
+async function refreshFromPasswordFlow(flow: { username: string; refreshToken: string }) {
+  const { idToken, refreshToken } = await refreshWithPasswordFlow(flow.username, flow.refreshToken)
+  return {
+    id_token: idToken,
+    refresh_token: refreshToken ? markPasswordRefreshToken(flow.username, refreshToken) : undefined,
+  }
+}
+
+/** Cognito said no (expired, revoked, disabled) — as opposed to not answering. */
+function isCognitoRefusal(error: unknown): boolean {
+  const name = (error as { name?: string })?.name ?? ''
+  return name === 'NotAuthorizedException' || name === 'UserNotFoundException' || name === 'InvalidParameterException'
 }
