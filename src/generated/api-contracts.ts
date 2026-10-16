@@ -13,6 +13,80 @@ export type AccountUpdateArgs = {
   photoFileId?: string | null
 }
 
+export type JobSummaryDto = {
+  name: string
+  internal: boolean
+  schedule?: string
+  nextRunAt?: number
+  paused: boolean
+  lastStatus?: string
+  lastRunAt?: number
+}
+
+export type JobRunDto = {
+  id: string
+  job: string
+  status: string
+  attempt: number
+  maxAttempts: number
+  runAt: number
+  startedAt?: number
+  finishedAt?: number
+  lastError?: string
+  payload?: unknown
+}
+
+export type EmailMessageSummaryDto = {
+  id: string
+  createdAt: number
+  to: string[]
+  subject: string
+  tag?: string
+  status: string
+  statusDetail?: string
+  hasPreview: boolean
+}
+
+export type EmailMessageDto = {
+  id: string
+  createdAt: number
+  from: string
+  to: string[]
+  cc: string[]
+  subject: string
+  tag?: string
+  status: string
+  statusDetail?: string
+  html?: string
+  text?: string
+}
+
+export type AuthMethods = {
+  password: boolean
+  signUp: 'open' | 'invite'
+  providers: string[]
+  passwordPolicy: {
+    minLength: number
+    lowercase: boolean
+    uppercase: boolean
+    digits: boolean
+    symbols: boolean
+  }
+}
+
+export type PasswordSignInResult = {
+  status: 'signed-in' | 'new-password-required' | 'other-challenge'
+  /** With `new-password-required` — send it back to `/auth/password/new` (valid ~3 minutes). */
+  challenge?: string
+  /** With `other-challenge` — Cognito's name for what the pool asks next. */
+  challengeName?: string
+}
+
+export type AuthFailure = {
+  code: string
+  message: string
+}
+
 export type TourProgress = {
   tourId: string
   version: number
@@ -127,6 +201,101 @@ export type RefreshDto = {
   services: string[]
 }
 export type RefreshResponse = RefreshDto | HttpResponse
+
+export type MethodsRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type MethodsDto = AuthMethods
+export type MethodsResponse = MethodsDto | HttpResponse
+
+export type PasswordRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+    password: string
+  }
+}
+
+export type PasswordDto = PasswordSignInResult
+export type PasswordResponse = PasswordDto | HttpResponse
+
+export type PasswordNewRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+    challenge: string
+    newPassword: string
+  }
+}
+
+export type PasswordNewDto = PasswordSignInResult
+export type PasswordNewResponse = PasswordNewDto | HttpResponse
+
+export type PasswordForgotRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+  }
+}
+
+export type PasswordForgotDto = {
+  status: string
+}
+export type PasswordForgotResponse = PasswordForgotDto | HttpResponse
+
+export type PasswordResetRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+    code: string
+    newPassword: string
+  }
+}
+
+export type PasswordResetDto = unknown
+export type PasswordResetResponse = PasswordResetDto | HttpResponse
+
+export type SignUpRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+    password: string
+    firstName?: string
+    lastName?: string
+  }
+}
+
+export type SignUpDto = {
+  status: string
+  /** Where the code went, masked (`j***@acme.com`). */
+  destination: string
+}
+export type SignUpResponse = SignUpDto | HttpResponse
+
+export type SignUpConfirmRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+    code: string
+  }
+}
+
+export type SignUpConfirmDto = unknown
+export type SignUpConfirmResponse = SignUpConfirmDto | HttpResponse
+
+export type SignUpResendRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+  }
+}
+
+export type SignUpResendDto = {
+  status: string
+}
+export type SignUpResendResponse = SignUpResendDto | HttpResponse
 
 export type GetAuthorizeUrlRequest = HttpRequest & {
   params: {
@@ -244,6 +413,182 @@ export type UnregisterPushDeviceRequest = HttpRequest & {
 
 export type UnregisterPushDeviceDto = unknown
 export type UnregisterPushDeviceResponse = UnregisterPushDeviceDto | HttpResponse
+
+export type ListEmailMessagesRequest = HttpRequest & {
+  params: {
+    status?: string
+    tag?: string
+    cursor?: string
+  }
+  body: never
+}
+
+export type ListEmailMessagesDto = {
+  messages: EmailMessageSummaryDto[]
+  nextCursor?: string
+}
+export type ListEmailMessagesResponse = ListEmailMessagesDto | HttpResponse
+
+export type GetEmailMessageRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: never
+}
+
+export type GetEmailMessageDto = EmailMessageDto
+export type GetEmailMessageResponse = GetEmailMessageDto | HttpResponse
+
+export type GetEmailUsageRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetEmailUsageDto = {
+  last24h: number
+  dailyLimit: number
+  transport: 'ses' | 'capture'
+  /** Why Sapilon paused this app's mail, when it did. */
+  paused?: string
+}
+export type GetEmailUsageResponse = GetEmailUsageDto | HttpResponse
+
+export type DeleteEmailSuppressionRequest = HttpRequest & {
+  params: {
+    address: string
+  }
+  body: unknown
+}
+
+export type DeleteEmailSuppressionDto = unknown
+export type DeleteEmailSuppressionResponse = DeleteEmailSuppressionDto | HttpResponse
+
+export type ListBackgroundJobsRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type ListBackgroundJobsDto = {
+  queued: number
+  jobs: JobSummaryDto[]
+}
+export type ListBackgroundJobsResponse = ListBackgroundJobsDto | HttpResponse
+
+export type ListBackgroundJobRunsRequest = HttpRequest & {
+  params: {
+    job?: string
+    status?: string
+    cursor?: string
+  }
+  body: never
+}
+
+export type ListBackgroundJobRunsDto = {
+  runs: JobRunDto[]
+  nextCursor?: string
+}
+export type ListBackgroundJobRunsResponse = ListBackgroundJobRunsDto | HttpResponse
+
+export type RetryBackgroundJobRunRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type RetryBackgroundJobRunDto = unknown
+export type RetryBackgroundJobRunResponse = RetryBackgroundJobRunDto | HttpResponse
+
+export type RunBackgroundJobNowRequest = HttpRequest & {
+  params: {
+    name: string
+  }
+  body: unknown
+}
+
+export type RunBackgroundJobNowDto = {
+  runId: string
+}
+export type RunBackgroundJobNowResponse = RunBackgroundJobNowDto | HttpResponse
+
+export type PutBackgroundJobScheduleRequest = HttpRequest & {
+  params: {
+    name: string
+  }
+  body: {
+    paused: boolean
+  }
+}
+
+export type PutBackgroundJobScheduleDto = unknown
+export type PutBackgroundJobScheduleResponse = PutBackgroundJobScheduleDto | HttpResponse
+
+export type CreateLiveTicketRequest = HttpRequest & {
+  params: never
+  body: {
+    channels: string[]
+  }
+}
+
+export type CreateLiveTicketDto = {
+  ticket: string
+  expiresAt: number
+  url: string
+  /** Each channel asked for that the caller may hear, to the name to subscribe to (me → user/<id>). */
+  allowed: unknown
+  denied: string[]
+}
+export type CreateLiveTicketResponse = CreateLiveTicketDto | HttpResponse
+
+export type GetSearchCollectionsRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetSearchCollectionsDto = {
+  model?: string
+  indexing: boolean
+  collections: {
+    name: string
+    documents: number
+    chunks: number
+    staleChunks: number
+    lastIndexedAt?: number
+  }[]
+}
+export type GetSearchCollectionsResponse = GetSearchCollectionsDto | HttpResponse
+
+export type RebuildSearchRequest = HttpRequest & {
+  params: never
+  body: {
+    collection?: string
+  }
+}
+
+export type RebuildSearchDto = {
+  runId: string
+}
+export type RebuildSearchResponse = RebuildSearchDto | HttpResponse
+
+export type TrySearchRequest = HttpRequest & {
+  params: never
+  body: {
+    text: string
+    collection?: string
+  }
+}
+
+export type TrySearchDto = {
+  mode: 'hybrid' | 'text'
+  hits: {
+    collection: string
+    id: string
+    title?: string
+    score: number
+    snippet?: string
+  }[]
+}
+export type TrySearchResponse = TrySearchDto | HttpResponse
 
 export type GetTourProgressRequest = HttpRequest & {
   params: never

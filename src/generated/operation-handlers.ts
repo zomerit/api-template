@@ -12,6 +12,14 @@ import get_favicon from '../_internal/features/general/get-favicon'
 import get_default from '../_internal/features/general/get-default'
 import session from '../_internal/features/auth/session'
 import refresh from '../_internal/features/auth/refresh'
+import methods from '../_internal/features/auth/methods'
+import password from '../_internal/features/auth/password'
+import password_new from '../_internal/features/auth/password-new'
+import password_forgot from '../_internal/features/auth/password-forgot'
+import password_reset from '../_internal/features/auth/password-reset'
+import sign_up from '../_internal/features/auth/sign-up'
+import sign_up_confirm from '../_internal/features/auth/sign-up-confirm'
+import sign_up_resend from '../_internal/features/auth/sign-up-resend'
 import get_authorize_url from '../_internal/features/auth/get-authorize-url'
 import logout from '../_internal/features/auth/logout'
 import callback from '../_internal/features/auth/callback'
@@ -20,6 +28,19 @@ import test_accounts from '../_internal/features/auth/test-accounts'
 import get_push_key from '../_internal/features/notifications/get-push-key'
 import register_push_device from '../_internal/features/notifications/register-push-device'
 import unregister_push_device from '../_internal/features/notifications/unregister-push-device'
+import list_email_messages from '../_internal/features/email/list-email-messages'
+import get_email_message from '../_internal/features/email/get-email-message'
+import get_email_usage from '../_internal/features/email/get-email-usage'
+import delete_email_suppression from '../_internal/features/email/delete-email-suppression'
+import list_background_jobs from '../_internal/features/jobs/list-background-jobs'
+import list_background_job_runs from '../_internal/features/jobs/list-background-job-runs'
+import retry_background_job_run from '../_internal/features/jobs/retry-background-job-run'
+import run_background_job_now from '../_internal/features/jobs/run-background-job-now'
+import put_background_job_schedule from '../_internal/features/jobs/put-background-job-schedule'
+import create_live_ticket from '../_internal/features/live/create-live-ticket'
+import get_search_collections from '../_internal/features/search/get-search-collections'
+import rebuild_search from '../_internal/features/search/rebuild-search'
+import try_search from '../_internal/features/search/try-search'
 import get_tour_progress from '../_internal/features/tours/get-tour-progress'
 import put_tour_progress from '../_internal/features/tours/put-tour-progress'
 import get_my_access from '../_internal/features/access/get-my-access'
@@ -58,6 +79,14 @@ export const handlers = {
   'general/get-default': get_default,
   'auth/session': session,
   'auth/refresh': refresh,
+  'auth/methods': methods,
+  'auth/password': password,
+  'auth/password-new': password_new,
+  'auth/password-forgot': password_forgot,
+  'auth/password-reset': password_reset,
+  'auth/sign-up': sign_up,
+  'auth/sign-up-confirm': sign_up_confirm,
+  'auth/sign-up-resend': sign_up_resend,
   'auth/get-authorize-url': get_authorize_url,
   'auth/logout': logout,
   'auth/callback': callback,
@@ -66,6 +95,19 @@ export const handlers = {
   'notifications/get-push-key': get_push_key,
   'notifications/register-push-device': register_push_device,
   'notifications/unregister-push-device': unregister_push_device,
+  'email/list-email-messages': list_email_messages,
+  'email/get-email-message': get_email_message,
+  'email/get-email-usage': get_email_usage,
+  'email/delete-email-suppression': delete_email_suppression,
+  'jobs/list-background-jobs': list_background_jobs,
+  'jobs/list-background-job-runs': list_background_job_runs,
+  'jobs/retry-background-job-run': retry_background_job_run,
+  'jobs/run-background-job-now': run_background_job_now,
+  'jobs/put-background-job-schedule': put_background_job_schedule,
+  'live/create-live-ticket': create_live_ticket,
+  'search/get-search-collections': get_search_collections,
+  'search/rebuild-search': rebuild_search,
+  'search/try-search': try_search,
   'tours/get-tour-progress': get_tour_progress,
   'tours/put-tour-progress': put_tour_progress,
   'access/get-my-access': get_my_access,

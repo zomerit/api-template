@@ -293,6 +293,439 @@ export const openapi = {
         tags: ['Auth'],
       },
     },
+    '/api/auth/methods': {
+      get: {
+        operationId: 'auth/methods',
+        security: [],
+        description: "What the iOS app's sign-in screen offers.",
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthMethods',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/password': {
+      post: {
+        operationId: 'auth/password',
+        security: [],
+        description:
+          "Signs in with email and password. `signed-in` sets the refresh cookie; `new-password-required` (an invited person's first sign-in) carries the challenge for `/auth/password/new`; `other-challenge` means the pool asks for something this route does not do (MFA).",
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'password'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                  password: {
+                    type: 'string',
+                    maxLength: 256,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/PasswordSignInResult',
+                },
+              },
+            },
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '401': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '403': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '429': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/password/new': {
+      post: {
+        operationId: 'auth/password-new',
+        security: [],
+        description: 'Sets the password an invited person chooses at their first sign-in, and signs them in.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'challenge', 'newPassword'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                  challenge: {
+                    type: 'string',
+                    maxLength: 4096,
+                  },
+                  newPassword: {
+                    type: 'string',
+                    maxLength: 256,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/PasswordSignInResult',
+                },
+              },
+            },
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/password/forgot': {
+      post: {
+        operationId: 'auth/password-forgot',
+        security: [],
+        description: 'Emails a reset code. Always 202 — it never says whether the email has an account.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '202': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['status'],
+                  properties: {
+                    status: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/password/reset': {
+      post: {
+        operationId: 'auth/password-reset',
+        security: [],
+        description: 'Sets a new password with the emailed code.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'code', 'newPassword'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                  code: {
+                    type: 'string',
+                    maxLength: 16,
+                  },
+                  newPassword: {
+                    type: 'string',
+                    maxLength: 256,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '204': {
+            description: '',
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/sign-up': {
+      post: {
+        operationId: 'auth/sign-up',
+        security: [],
+        description:
+          "Starts a sign-up when the app's sign-up is open; Cognito emails a code. 403 when it is invite-only.",
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'password'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                  password: {
+                    type: 'string',
+                    maxLength: 256,
+                  },
+                  firstName: {
+                    type: 'string',
+                    maxLength: 100,
+                  },
+                  lastName: {
+                    type: 'string',
+                    maxLength: 100,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '202': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['status', 'destination'],
+                  properties: {
+                    status: {
+                      type: 'string',
+                    },
+                    destination: {
+                      type: 'string',
+                      description: 'Where the code went, masked (`j***@acme.com`).',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '403': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/sign-up/confirm': {
+      post: {
+        operationId: 'auth/sign-up-confirm',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'code'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                  code: {
+                    type: 'string',
+                    maxLength: 16,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '204': {
+            description: '',
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/sign-up/resend': {
+      post: {
+        operationId: 'auth/sign-up-resend',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '202': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['status'],
+                  properties: {
+                    status: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
     '/api/auth/authorize-url': {
       get: {
         operationId: 'auth/get-authorize-url',
@@ -687,6 +1120,707 @@ export const openapi = {
           },
         },
         tags: ['Notifications'],
+      },
+    },
+    '/api/_email/messages': {
+      get: {
+        operationId: 'email/list-email-messages',
+        'x-studio': true,
+        'x-service': 'email',
+        summary: 'The mail this server sent, captured or held, newest first',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            schema: {
+              type: 'string',
+            },
+          },
+          {
+            name: 'tag',
+            in: 'query',
+            required: false,
+            schema: {
+              type: 'string',
+            },
+          },
+          {
+            name: 'cursor',
+            in: 'query',
+            required: false,
+            schema: {
+              type: 'string',
+            },
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['messages'],
+                  properties: {
+                    messages: {
+                      type: 'array',
+                      items: {
+                        $ref: '#/components/schemas/EmailMessageSummaryDto',
+                      },
+                    },
+                    nextCursor: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Not a Studio token.',
+          },
+        },
+        tags: ['Email'],
+      },
+    },
+    '/api/_email/messages/{id}': {
+      get: {
+        operationId: 'email/get-email-message',
+        'x-studio': true,
+        'x-service': 'email',
+        summary: 'One message, with its bodies when it was captured or held',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/EmailMessageDto',
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Not a Studio token.',
+          },
+          '404': {
+            description: 'No such message.',
+          },
+        },
+        tags: ['Email'],
+      },
+    },
+    '/api/_email/usage': {
+      get: {
+        operationId: 'email/get-email-usage',
+        'x-studio': true,
+        'x-service': 'email',
+        summary: 'Mail sent in the last 24 hours against the daily limit',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['last24h', 'dailyLimit', 'transport'],
+                  properties: {
+                    last24h: {
+                      type: 'integer',
+                    },
+                    dailyLimit: {
+                      type: 'integer',
+                    },
+                    transport: {
+                      type: 'string',
+                      enum: ['ses', 'capture'],
+                    },
+                    paused: {
+                      type: 'string',
+                      description: "Why Sapilon paused this app's mail, when it did.",
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Not a Studio token.',
+          },
+        },
+        tags: ['Email'],
+      },
+    },
+    '/api/_email/suppressions/{address}': {
+      delete: {
+        operationId: 'email/delete-email-suppression',
+        'x-studio': true,
+        'x-service': 'email',
+        summary: 'Mail an address that bounced or complained again',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'address',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              maxLength: 254,
+            },
+          },
+        ],
+        responses: {
+          '204': {
+            description: 'Removed',
+          },
+          '403': {
+            description: 'Not a Studio token.',
+          },
+        },
+        tags: ['Email'],
+      },
+    },
+    '/api/_jobs': {
+      get: {
+        operationId: 'jobs/list-background-jobs',
+        'x-studio': true,
+        'x-service': 'jobs',
+        summary: 'Every job the app lists, with its schedule, next run and last outcome',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['jobs', 'queued'],
+                  properties: {
+                    queued: {
+                      type: 'integer',
+                    },
+                    jobs: {
+                      type: 'array',
+                      items: {
+                        $ref: '#/components/schemas/JobSummaryDto',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Not a Studio token.',
+          },
+        },
+        tags: ['Jobs'],
+      },
+    },
+    '/api/_jobs/runs': {
+      get: {
+        operationId: 'jobs/list-background-job-runs',
+        'x-studio': true,
+        'x-service': 'jobs',
+        summary: 'Recent runs, newest first',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'job',
+            in: 'query',
+            required: false,
+            schema: {
+              type: 'string',
+            },
+          },
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            schema: {
+              type: 'string',
+            },
+          },
+          {
+            name: 'cursor',
+            in: 'query',
+            required: false,
+            schema: {
+              type: 'string',
+            },
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['runs'],
+                  properties: {
+                    runs: {
+                      type: 'array',
+                      items: {
+                        $ref: '#/components/schemas/JobRunDto',
+                      },
+                    },
+                    nextCursor: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Not a Studio token.',
+          },
+        },
+        tags: ['Jobs'],
+      },
+    },
+    '/api/_jobs/runs/{id}/retry': {
+      post: {
+        operationId: 'jobs/retry-background-job-run',
+        'x-studio': true,
+        'x-service': 'jobs',
+        summary: 'Give a failed or cancelled run its retries again',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+        ],
+        responses: {
+          '204': {
+            description: 'Queued',
+          },
+          '404': {
+            description: 'No such run.',
+          },
+          '409': {
+            description: "The run can't be retried.",
+          },
+        },
+        tags: ['Jobs'],
+      },
+    },
+    '/api/_jobs/{name}/run-now': {
+      post: {
+        operationId: 'jobs/run-background-job-now',
+        'x-studio': true,
+        'x-service': 'jobs',
+        summary: 'Run a scheduled job once, now',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'name',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+            },
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['runId'],
+                  properties: {
+                    runId: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '404': {
+            description: 'No such job.',
+          },
+          '409': {
+            description: 'Not a scheduled job.',
+          },
+        },
+        tags: ['Jobs'],
+      },
+    },
+    '/api/_jobs/{name}/schedule': {
+      put: {
+        operationId: 'jobs/put-background-job-schedule',
+        'x-studio': true,
+        'x-service': 'jobs',
+        summary: 'Pause or resume a recurring job',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        parameters: [
+          {
+            name: 'name',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['paused'],
+                properties: {
+                  paused: {
+                    type: 'boolean',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '204': {
+            description: 'Saved',
+          },
+          '404': {
+            description: 'No scheduled job by that name.',
+          },
+        },
+        tags: ['Jobs'],
+      },
+    },
+    '/api/_live/tickets': {
+      post: {
+        operationId: 'live/create-live-ticket',
+        'x-service': 'live',
+        summary: 'A ticket for the live channels the caller may hear',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['channels'],
+                properties: {
+                  channels: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 20,
+                    items: {
+                      type: 'string',
+                      maxLength: 210,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['ticket', 'expiresAt', 'url', 'allowed', 'denied'],
+                  properties: {
+                    ticket: {
+                      type: 'string',
+                    },
+                    expiresAt: {
+                      type: 'number',
+                    },
+                    url: {
+                      type: 'string',
+                    },
+                    allowed: {
+                      type: 'object',
+                      additionalProperties: {
+                        type: 'string',
+                      },
+                      description:
+                        'Each channel asked for that the caller may hear, to the name to subscribe to (me → user/<id>).',
+                    },
+                    denied: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': {
+            description: 'No channels, or too many.',
+          },
+        },
+        tags: ['Live'],
+      },
+    },
+    '/api/_search/collections': {
+      get: {
+        operationId: 'search/get-search-collections',
+        'x-studio': true,
+        'x-service': 'search',
+        summary: "Each collection's size and freshness, and whether indexing is running",
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['collections', 'indexing'],
+                  properties: {
+                    model: {
+                      type: 'string',
+                    },
+                    indexing: {
+                      type: 'boolean',
+                    },
+                    collections: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['name', 'documents', 'chunks', 'staleChunks'],
+                        properties: {
+                          name: {
+                            type: 'string',
+                          },
+                          documents: {
+                            type: 'integer',
+                          },
+                          chunks: {
+                            type: 'integer',
+                          },
+                          staleChunks: {
+                            type: 'integer',
+                          },
+                          lastIndexedAt: {
+                            type: 'number',
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '403': {
+            description: 'Not a Studio token.',
+          },
+        },
+        tags: ['Search'],
+      },
+    },
+    '/api/_search/rebuild': {
+      post: {
+        operationId: 'search/rebuild-search',
+        'x-studio': true,
+        'x-service': 'search',
+        summary: 'Rebuild one collection, or every one, in the background',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  collection: {
+                    type: 'string',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['runId'],
+                  properties: {
+                    runId: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '404': {
+            description: 'No such collection.',
+          },
+        },
+        tags: ['Search'],
+      },
+    },
+    '/api/_search/try': {
+      post: {
+        operationId: 'search/try-search',
+        'x-studio': true,
+        'x-service': 'search',
+        summary: 'Try a search as the Studio (every document; no snippets on Live)',
+        security: [
+          {
+            bearerAuth: [],
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['text'],
+                properties: {
+                  text: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 500,
+                  },
+                  collection: {
+                    type: 'string',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['mode', 'hits'],
+                  properties: {
+                    mode: {
+                      type: 'string',
+                      enum: ['hybrid', 'text'],
+                    },
+                    hits: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['collection', 'id', 'score'],
+                        properties: {
+                          collection: {
+                            type: 'string',
+                          },
+                          id: {
+                            type: 'string',
+                          },
+                          title: {
+                            type: 'string',
+                          },
+                          score: {
+                            type: 'number',
+                          },
+                          snippet: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '404': {
+            description: 'No such collection.',
+          },
+          '409': {
+            description: 'AI is not available on this server.',
+          },
+        },
+        tags: ['Search'],
       },
     },
     '/api/tours/progress': {
@@ -3034,6 +4168,218 @@ export const openapi = {
             nullable: true,
             description:
               'A finished upload (POST /files/uploads) to make the profile photo — null removes the photo. The previous photo is deleted.',
+          },
+        },
+      },
+      JobSummaryDto: {
+        type: 'object',
+        required: ['name', 'internal', 'paused'],
+        properties: {
+          name: {
+            type: 'string',
+          },
+          internal: {
+            type: 'boolean',
+          },
+          schedule: {
+            type: 'string',
+          },
+          nextRunAt: {
+            type: 'number',
+          },
+          paused: {
+            type: 'boolean',
+          },
+          lastStatus: {
+            type: 'string',
+          },
+          lastRunAt: {
+            type: 'number',
+          },
+        },
+      },
+      JobRunDto: {
+        type: 'object',
+        required: ['id', 'job', 'status', 'attempt', 'maxAttempts', 'runAt'],
+        properties: {
+          id: {
+            type: 'string',
+          },
+          job: {
+            type: 'string',
+          },
+          status: {
+            type: 'string',
+          },
+          attempt: {
+            type: 'integer',
+          },
+          maxAttempts: {
+            type: 'integer',
+          },
+          runAt: {
+            type: 'number',
+          },
+          startedAt: {
+            type: 'number',
+          },
+          finishedAt: {
+            type: 'number',
+          },
+          lastError: {
+            type: 'string',
+          },
+          payload: {
+            type: 'object',
+            additionalProperties: true,
+          },
+        },
+      },
+      EmailMessageSummaryDto: {
+        type: 'object',
+        required: ['id', 'createdAt', 'to', 'subject', 'status', 'hasPreview'],
+        properties: {
+          id: {
+            type: 'string',
+          },
+          createdAt: {
+            type: 'number',
+          },
+          to: {
+            type: 'array',
+            items: {
+              type: 'string',
+            },
+          },
+          subject: {
+            type: 'string',
+          },
+          tag: {
+            type: 'string',
+          },
+          status: {
+            type: 'string',
+          },
+          statusDetail: {
+            type: 'string',
+          },
+          hasPreview: {
+            type: 'boolean',
+          },
+        },
+      },
+      EmailMessageDto: {
+        type: 'object',
+        required: ['id', 'createdAt', 'from', 'to', 'cc', 'subject', 'status'],
+        properties: {
+          id: {
+            type: 'string',
+          },
+          createdAt: {
+            type: 'number',
+          },
+          from: {
+            type: 'string',
+          },
+          to: {
+            type: 'array',
+            items: {
+              type: 'string',
+            },
+          },
+          cc: {
+            type: 'array',
+            items: {
+              type: 'string',
+            },
+          },
+          subject: {
+            type: 'string',
+          },
+          tag: {
+            type: 'string',
+          },
+          status: {
+            type: 'string',
+          },
+          statusDetail: {
+            type: 'string',
+          },
+          html: {
+            type: 'string',
+          },
+          text: {
+            type: 'string',
+          },
+        },
+      },
+      AuthMethods: {
+        type: 'object',
+        required: ['password', 'signUp', 'providers', 'passwordPolicy'],
+        properties: {
+          password: {
+            type: 'boolean',
+          },
+          signUp: {
+            type: 'string',
+            enum: ['open', 'invite'],
+          },
+          providers: {
+            type: 'array',
+            items: {
+              type: 'string',
+            },
+          },
+          passwordPolicy: {
+            type: 'object',
+            required: ['minLength', 'lowercase', 'uppercase', 'digits', 'symbols'],
+            properties: {
+              minLength: {
+                type: 'integer',
+              },
+              lowercase: {
+                type: 'boolean',
+              },
+              uppercase: {
+                type: 'boolean',
+              },
+              digits: {
+                type: 'boolean',
+              },
+              symbols: {
+                type: 'boolean',
+              },
+            },
+          },
+        },
+      },
+      PasswordSignInResult: {
+        type: 'object',
+        required: ['status'],
+        properties: {
+          status: {
+            type: 'string',
+            enum: ['signed-in', 'new-password-required', 'other-challenge'],
+          },
+          challenge: {
+            type: 'string',
+            description: 'With `new-password-required` — send it back to `/auth/password/new` (valid ~3 minutes).',
+          },
+          challengeName: {
+            type: 'string',
+            description: "With `other-challenge` — Cognito's name for what the pool asks next.",
+          },
+        },
+      },
+      AuthFailure: {
+        type: 'object',
+        required: ['code', 'message'],
+        properties: {
+          code: {
+            type: 'string',
+          },
+          message: {
+            type: 'string',
           },
         },
       },
