@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "v2.120",
+  "released": "2026-10-16",
+  "impact": "visible",
+  "title": "Email, jobs, live updates, and search",
+  "summary": "This update adds four new optional services — transactional email, background jobs, live page updates, and AI-powered search — that apps can now be built on top of.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Apps can now send transactional emails such as receipts and invitations"
+    },
+    {
+      "kind": "feature",
+      "text": "Long or scheduled work can now run reliably in the background"
+    },
+    {
+      "kind": "feature",
+      "text": "Pages can now update instantly when data changes, without a refresh"
+    },
+    {
+      "kind": "feature",
+      "text": "Users can now search records by meaning, not just exact words"
+    }
+  ],
+  "breaking": []
+}
