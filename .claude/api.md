@@ -345,6 +345,9 @@ and any matching deny wins.**
   plugin's admin api (`/access/*`); do not build a second role table.
 - Tests: guard a route with `x-access`, then assert 401 without a session, 403 for a plain user and
   200 for `admin`; sign in as a role with `POST /api/auth/test` and `roleKey`.
+- **A public route** (`security: []`, for a web app's `/public/` pages) resolves a share token from
+  the path — never a session, never `x-access`. It returns only the one record that token names, and
+  answers 404 for an unknown, expired or withdrawn token. Public routes are rate-limited as their own class.
 
 ## Testing
 
