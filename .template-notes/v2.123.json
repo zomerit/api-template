@@ -3,17 +3,8 @@
   "version": "v2.123",
   "released": "2026-10-19",
   "impact": "visible",
-  "title": "Stay signed in after logout",
-  "summary": "After logging out and signing back in, users remain signed in when they reload the app.",
-  "highlights": [
-    {
-      "kind": "fix",
-      "text": "After logging out and back in, you stay signed in on reload."
-    },
-    {
-      "kind": "fix",
-      "text": "After logging out and back in, you stay signed in on reload."
-    }
-  ],
+  "title": "v2.123",
+  "summary": "",
+  "highlights": [],
   "breaking": []
 }
