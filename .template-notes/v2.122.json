@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.122",
+  "released": "2026-10-19",
+  "impact": "visible",
+  "title": "Smoother sign-in after logout",
+  "summary": "Signing in is now more reliable after repeated logouts, and the sign-in process no longer times out when the identity provider is slow to respond.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Signing in no longer times out or gets refused after logging out repeatedly."
+    },
+    {
+      "kind": "fix",
+      "text": "Signing in no longer times out or gets refused after logging out repeatedly."
+    },
+    {
+      "kind": "fix",
+      "text": "Sign-in no longer fails when the identity provider takes longer than usual to respond."
+    }
+  ],
+  "breaking": []
+}
