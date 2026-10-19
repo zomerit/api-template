@@ -11,6 +11,11 @@ export type RouteClass = 'auth' | 'public' | 'authed'
 // (`/api/auth/callback`); the bare form is accepted too.
 const AUTH_PATH = /^(\/api)?\/auth(\/|$)/
 
+// The auth routes that take nothing guessable: the sign-in redirect's two ends, the sign-in methods,
+// logout and the cookie refresh. One sign-in round trip makes four or five of these, so at the auth
+// limit a person who logged out and back in a few times was refused (429) at the login page.
+const NO_SECRET_AUTH_PATH = /^(\/api)?\/auth\/(authorize-url|callback|methods|logout|refresh)\/?$/
+
 // Same graduated behaviour the single global limiter had before RFC 0062 §5 split it by
 // class: real limits apply in deployed environments; local dev gets a large multiplier so
 // a dev/test loop hammering the same route doesn't trip the limiter mid-session.
@@ -24,6 +29,7 @@ const DEV_LIMIT_MULTIPLIER = 100
  * classic brute-force target.
  */
 export function resolveRouteClass(apiPath: string, operation: ApiOperation | undefined): RouteClass {
+  if (NO_SECRET_AUTH_PATH.test(apiPath)) return 'public'
   if (AUTH_PATH.test(apiPath)) return 'auth'
   const requiresAuth = (operation?.security ?? []).some((s) => s.bearerAuth)
   return requiresAuth ? 'authed' : 'public'

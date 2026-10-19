@@ -1,9 +1,10 @@
 import assert from 'assert'
-import { Issuer } from 'openid-client'
+import { custom, Issuer } from 'openid-client'
 import { joinURL } from 'ufo'
 import {
   API_LOGIN_CALLBACK_PATH,
   OIDC_AUTH_TIME_TOLERANCE,
+  OIDC_HTTP_TIMEOUT_MS,
   SSM_PARAM__OIDC_CLIENT_ID,
   SSM_PARAM__OIDC_CLIENT_SECRET,
   SSM_PARAM__OIDC_ISSUER,
@@ -37,6 +38,11 @@ export async function initOidcConfig(ssmParams: Record<string, string>, homePage
   const clientSecret = ssmParams[SSM_PARAM__OIDC_CLIENT_SECRET]
   const scopes = ssmParams[SSM_PARAM__OIDC_SCOPES]
   const loginCallbackUrl = joinURL(homePageUrl, API_LOGIN_CALLBACK_PATH)
+
+  // openid-client gives every call to the provider 3.5 s. Cognito's token endpoint sometimes takes
+  // longer, and a sign-in whose code grant times out cannot be retried: the code may already be
+  // spent. Applies to discovery, the token grant and revocation alike.
+  custom.setHttpOptionsDefaults({ timeout: OIDC_HTTP_TIMEOUT_MS })
 
   try {
     const oidcIssuer = await Issuer.discover(issuer)

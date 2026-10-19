@@ -152,7 +152,7 @@ async function expireLeases(): Promise<void> {
     if (run.attempt < run.maxAttempts) {
       await db
         .update(jobRuns)
-        .set({ status: 'failed', lastError: message, lockedUntil: null, runAt: new Date() })
+        .set({ status: 'failed', lastError: message, lockedUntil: null, runAt: sql`now()` })
         .where(and(eq(jobRuns.id, run.id), eq(jobRuns.status, 'running')))
     } else {
       await finish(run, 'dead', message)

@@ -2,6 +2,8 @@ export const FORMAT_DATE = 'yyyy-MM-dd'
 export const ENVIRONMENT_DEVELOPMENT = 'dev'
 export const ORIGIN_HEADER_VALUE = 'api'
 export const OIDC_AUTH_TIME_TOLERANCE = 5 // seconds
+/** How long a call to the OIDC provider may take; openid-client's own 3.5 s default times out Cognito. */
+export const OIDC_HTTP_TIMEOUT_MS = 10_000
 export const WEB_LOGIN_CALLBACK_PATH = 'login-callback'
 export const API_LOGIN_CALLBACK_PATH = 'api/auth/callback'
 /** How long a sign-in lasts before the bearer token expires and the user signs in again. */
