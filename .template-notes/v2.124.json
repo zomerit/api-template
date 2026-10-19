@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.124",
+  "released": "2026-10-19",
+  "impact": "internal",
+  "title": "Release Notes Housekeeping",
+  "summary": "This update adds release notes for the previous version with no changes to the app itself.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Release notes for the previous version are now documented."
+    }
+  ],
+  "breaking": []
+}
