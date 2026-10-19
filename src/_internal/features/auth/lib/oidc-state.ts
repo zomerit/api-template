@@ -7,30 +7,34 @@
  * origin to send the user back to. Without this, every login lands on the single
  * `homePageUrl`, regardless of which app (e.g. web) started it.
  *
- * A PKCE login marks the state too, so the callback knows the browser holds the code verifier
- * and must redeem the code itself: `<nonce>.<back>.pkce` (either `back` or the mark may be absent).
+ * A third part marks how the login began: `pkce` when the browser holds the code verifier and must
+ * redeem the code itself; `relogin` when logout started it, so the callback sends the browser back to
+ * the app to sign in the usual way. `<nonce>.<back>.<mark>` (either `back` or the mark may be absent).
  */
 
 const PKCE_MARK = 'pkce'
+const RELOGIN_MARK = 'relogin'
 
-/** Pack a CSRF nonce, the optional return origin, and the PKCE mark into the OIDC `state` value. */
-export function encodeAuthState(back?: string, options?: { pkce?: boolean }): string {
+/** Pack a CSRF nonce, the optional return origin, and how the login began into the OIDC `state` value. */
+export function encodeAuthState(back?: string, options?: { pkce?: boolean; relogin?: boolean }): string {
   const nonce = crypto.randomUUID()
   // base64url is URL-safe and never contains '.', so it's a safe separator.
   const packedBack = back ? Buffer.from(back).toString('base64url') : ''
   if (options?.pkce) return `${nonce}.${packedBack}.${PKCE_MARK}`
+  if (options?.relogin) return `${nonce}.${packedBack}.${RELOGIN_MARK}`
   return packedBack ? `${nonce}.${packedBack}` : nonce
 }
 
 /** Recover what {@link encodeAuthState} packed into `state`. */
-export function decodeAuthState(state: string): { back?: string; pkce: boolean } {
+export function decodeAuthState(state: string): { back?: string; pkce: boolean; relogin: boolean } {
   const [, packedBack, mark] = state.split('.')
   const pkce = mark === PKCE_MARK
-  if (!packedBack) return { pkce }
+  const relogin = mark === RELOGIN_MARK
+  if (!packedBack) return { pkce, relogin }
   try {
-    return { back: Buffer.from(packedBack, 'base64url').toString('utf8'), pkce }
+    return { back: Buffer.from(packedBack, 'base64url').toString('utf8'), pkce, relogin }
   } catch {
-    return { pkce }
+    return { pkce, relogin }
   }
 }
 

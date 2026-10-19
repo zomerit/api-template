@@ -12,16 +12,29 @@ describe('OIDC state', () => {
     expect(decodeAuthState(encodeAuthState('https://app.example.com/tasks', { pkce: true }))).toEqual({
       back: 'https://app.example.com/tasks',
       pkce: true,
+      relogin: false,
     })
-    expect(decodeAuthState(encodeAuthState(undefined, { pkce: true }))).toEqual({ pkce: true })
+    expect(decodeAuthState(encodeAuthState(undefined, { pkce: true }))).toEqual({ pkce: true, relogin: false })
+  })
+
+  it('round-trips the mark of a login that logout started', () => {
+    expect(decodeAuthState(encodeAuthState('https://app.example.com', { relogin: true }))).toEqual({
+      back: 'https://app.example.com',
+      pkce: false,
+      relogin: true,
+    })
   })
 
   // States minted before PKCE — `<nonce>` or `<nonce>.<back>` — still decode as the legacy flow.
   it('reads the legacy shapes as non-PKCE', () => {
     const withBack = encodeAuthState('https://app.example.com')
     expect(withBack.split('.')).toHaveLength(2)
-    expect(decodeAuthState(withBack)).toEqual({ back: 'https://app.example.com', pkce: false })
-    expect(decodeAuthState(encodeAuthState())).toEqual({ pkce: false })
+    expect(decodeAuthState(withBack)).toEqual({
+      back: 'https://app.example.com',
+      pkce: false,
+      relogin: false,
+    })
+    expect(decodeAuthState(encodeAuthState())).toEqual({ pkce: false, relogin: false })
   })
 
   it('accepts only RFC 7636 challenge characters and lengths', () => {

@@ -45,9 +45,10 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
       redirect_uri: oidc.loginCallbackUrl,
       response_type: 'code',
       scope: oidc.scopes,
-      // No PKCE mark: this login is started by the provider's redirect, not by a browser
-      // holding a code verifier, so /auth/callback redeems the code itself (the `sid` flow).
-      state: encodeAuthState(origin),
+      // No browser holds a code verifier for this login — the provider's redirect starts it — so
+      // /auth/callback doesn't redeem the code: it returns the browser to the app, whose own
+      // sign-in (PKCE, refresh cookie on the app's origin) then goes through without a prompt.
+      state: encodeAuthState(origin, { relogin: true }),
       post_logout_redirect_uri: origin,
     })
 

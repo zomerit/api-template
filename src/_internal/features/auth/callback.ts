@@ -11,7 +11,7 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   // Route back to the app that started login (carried in `state`), falling back to
   // homePageUrl. Guards against open redirects — see resolveLoginReturn. On one web address
   // (RFC 0117) the return carries the app's path, so the sign-in lands back in the app it started from.
-  const { back, pkce } = decodeAuthState(req.params.state ?? '')
+  const { back, pkce, relogin } = decodeAuthState(req.params.state ?? '')
   const origin = resolveLoginReturn(back, config.homePageUrl, config.corsAllowedOrigins)
   const loginCallbackUrl = joinURL(origin, WEB_LOGIN_CALLBACK_PATH)
 
@@ -24,6 +24,16 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
     const params = new URLSearchParams({ error })
     if (req.params.error_description) params.set('error_description', req.params.error_description.slice(0, 300))
     return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl: `${loginCallbackUrl}?${params}` })
+  }
+
+  if (relogin) {
+    // Logout sent the browser to the provider's sign-in page, so no tab holds a verifier for this
+    // code. Redeeming it here would sign in without PKCE, and the refresh cookie could only be set
+    // on this api's own origin, not the app's — the next reload would sign the person out again.
+    // Leave the code unused: the app, booting with no session, starts its own sign-in, which the
+    // provider passes straight through because the person has just signed in there.
+    logger.info(`auth/callback: sign-in after logout, returning to ${origin} to finish it`)
+    return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl: origin })
   }
 
   if (pkce) {

@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CallbackRequest, HttpResponse } from '@/generated'
 import callback from './callback'
+import { encodeAuthState } from './lib'
+import { signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 vi.mock('@/app', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
 vi.mock('@/config', () => ({
-  config: { homePageUrl: 'https://web.acme.com', corsAllowedOrigins: ['https://web.acme.com'] },
+  config: { homePageUrl: 'https://web.acme.com', corsAllowedOrigins: 'https://web.acme.com,https://app.acme.com' },
 }))
 vi.mock('./lib/sign-in-with-code', () => ({
   signInWithAuthorizationCode: vi.fn(),
@@ -43,5 +45,21 @@ describe('GET /auth/callback', () => {
     const url = redirectOf(await callback(request({ error: 'access_denied' })))
     expect(url.origin).toBe('https://web.acme.com')
     expect(url.searchParams.get('error')).toBe('access_denied')
+  })
+
+  // Logout hands the browser to the provider's sign-in page; nothing there holds a PKCE verifier.
+  it('returns a sign-in that logout started to the app without redeeming its code', async () => {
+    const state = encodeAuthState('https://app.acme.com', { relogin: true })
+    const url = redirectOf(await callback(request({ code: 'c0de', state })))
+    expect(url.href).toBe('https://app.acme.com/')
+    expect(signInWithAuthorizationCode).not.toHaveBeenCalled()
+  })
+
+  it('hands a PKCE code back to the app that started the sign-in', async () => {
+    const state = encodeAuthState('https://app.acme.com', { pkce: true })
+    const url = redirectOf(await callback(request({ code: 'c0de', state })))
+    expect(url.origin + url.pathname).toBe('https://app.acme.com/login-callback')
+    expect(url.searchParams.get('code')).toBe('c0de')
+    expect(signInWithAuthorizationCode).not.toHaveBeenCalled()
   })
 })
