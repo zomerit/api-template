@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "v2.126",
+  "released": "2026-10-22",
+  "impact": "visible",
+  "title": "Per-user integration connections",
+  "summary": "Your app can now connect integrations on behalf of each individual user, letting people link their own accounts for services like Google Meet, Microsoft Teams, and Zoom.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Each user can now connect their own calendar or meeting account independently"
+    },
+    {
+      "kind": "feature",
+      "text": "Send users to a consent screen and handle approval or denial automatically"
+    },
+    {
+      "kind": "feature",
+      "text": "Cleanly disconnect all a user's integrations when their account is deleted"
+    },
+    {
+      "kind": "fix",
+      "text": "Security fix applied to the redirect-handling library"
+    }
+  ],
+  "breaking": []
+}
