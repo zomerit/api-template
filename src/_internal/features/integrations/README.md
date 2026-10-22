@@ -40,3 +40,35 @@ integrations.on('slack', 'app_mention', async (event) => {
 The route Sapilon calls (`/api/_internal/integration-events/:key`) is already mounted. Register handlers at
 startup. Handlers must be idempotent (`event.id` is stable across retries). An event type with no handler
 is acknowledged and dropped. A handler that throws makes Sapilon retry.
+
+## Your users' own accounts
+
+Some integrations (their guide says so) are connected by each person of your app — their own
+calendar, their own meetings — not by the owner on the Integrations page. Pass `{ endUser }`, your
+own id for the person, to every call:
+
+```ts
+const endUser = account.id
+
+// Send the browser to the provider's consent screen. It returns to `returnTo` (a path of this app)
+// with `?connected=<key>`, or `?error=<code>` when the person said no.
+const url = await integrations.connectUrl('zoom', { endUser, scopes: ['meeting:write:meeting'], returnTo: '/settings' })
+
+if (await integrations.isConnected('zoom', { endUser })) {
+  await integrations.request('zoom', { method: 'POST', path: '/users/me/meetings', body }, { endUser })
+}
+
+await integrations.grantedScopes('zoom', { endUser }) // what they agreed to
+await integrations.disconnect('zoom', { endUser }) // revokes at the provider
+await integrations.disconnectAll({ endUser }) // when you delete their account
+```
+
+- The connection belongs to that person: it acts as them, and nobody else's call can use it.
+- Ask for the fewest `scopes` a feature needs, and ask again later for more: the person's earlier
+  grants stay.
+- A request whose scope was not granted throws `integration_consent_required` before it reaches the
+  provider. When the scope needs a tenant admin (Microsoft's transcripts), the error carries
+  `adminConsentUrl`, or `integrations.adminConsentUrl(key, { endUser })` gives it ahead of time:
+  show the person a link to send their admin.
+- A person's connection can expire (`integration_expired`): ask them to connect again.
+- Delete a person's connections when you delete their account.

@@ -11,7 +11,16 @@ vi.mock('@/config', () => ({
 }))
 
 import { config } from '@/config'
-import { isConnected, request, setFetchForTests } from './client'
+import {
+  adminConsentUrl,
+  connectUrl,
+  disconnect,
+  disconnectAll,
+  grantedScopes,
+  isConnected,
+  request,
+  setFetchForTests,
+} from './client'
 import { clearEventHandlersForTests, handleEvent, on, signEvent, verifyEventSignature } from './events'
 import { IntegrationError } from './errors'
 
@@ -209,5 +218,81 @@ describe('events route', () => {
     off()
     expect(await call()).toBe(204)
     expect(seen).not.toHaveBeenCalled()
+  })
+})
+
+describe('end users', () => {
+  const endUser = 'user/1'
+
+  it('sends the end user with a request, and nothing without one', async () => {
+    fetchMock.mockResolvedValue(json({ id: 1 }))
+    await request('zoom', { method: 'GET', path: '/users/me' }, { endUser })
+    await request('zoom', { method: 'GET', path: '/users/me' })
+    expect(fetchMock.mock.calls[0][1].headers['X-Sapilon-End-User']).toBe(endUser)
+    expect(fetchMock.mock.calls[1][1].headers['X-Sapilon-End-User']).toBeUndefined()
+  })
+
+  it('asks for the consent URL and returns it', async () => {
+    fetchMock.mockResolvedValue(json({ url: 'https://zoom.us/oauth/authorize?x=1' }))
+    expect(await connectUrl('zoom', { endUser, scopes: ['meeting:write:meeting'], returnTo: '/settings' })).toBe(
+      'https://zoom.us/oauth/authorize?x=1'
+    )
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://api.sapilon.test/api/integrations/v1/zoom/connect')
+    expect(JSON.parse(init.body)).toEqual({ endUser, scopes: ['meeting:write:meeting'], returnTo: '/settings' })
+  })
+
+  it('asks for the admin consent URL', async () => {
+    fetchMock.mockResolvedValue(json({ url: 'https://login.microsoftonline.com/x' }))
+    expect(await adminConsentUrl('microsoft-teams', { endUser })).toBe('https://login.microsoftonline.com/x')
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ endUser, adminConsent: true })
+  })
+
+  it('reads whether a person is connected and their scopes, without caching', async () => {
+    fetchMock.mockResolvedValueOnce(json({ connected: false, expired: false, scopes: [], accountLabel: null }))
+    expect(await isConnected('zoom', { endUser })).toBe(false)
+    fetchMock.mockResolvedValueOnce(json({ connected: true, expired: false, scopes: ['a'], accountLabel: 'x' }))
+    expect(await isConnected('zoom', { endUser })).toBe(true)
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.sapilon.test/api/integrations/v1/zoom/end-users/user%2F1')
+    fetchMock.mockResolvedValueOnce(json({ connected: true, expired: false, scopes: ['a'], accountLabel: 'x' }))
+    expect(await grantedScopes('zoom', { endUser })).toEqual(['a'])
+  })
+
+  it('disconnects one integration, or all of a person’s', async () => {
+    fetchMock.mockImplementation(async () => json({ disconnected: true }))
+    await disconnect('zoom', { endUser })
+    await disconnectAll({ endUser })
+    expect(fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
+      'DELETE https://api.sapilon.test/api/integrations/v1/zoom/end-users/user%2F1',
+      'DELETE https://api.sapilon.test/api/integrations/v1/end-users/user%2F1',
+    ])
+  })
+
+  it('throws IntegrationError with the admin consent link when consent is required', async () => {
+    fetchMock.mockResolvedValue(
+      json(
+        {
+          error: {
+            code: 'integration_consent_required',
+            message: 'needs admin',
+            adminConsentUrl: 'https://admin.test/c',
+          },
+        },
+        { status: 403, headers: { 'content-type': 'application/json', 'x-sapilon-error': '1' } }
+      )
+    )
+    const err = await request('microsoft-teams', { method: 'GET', path: '/me/onlineMeetings' }, { endUser }).catch(
+      (e) => e
+    )
+    expect(err).toBeInstanceOf(IntegrationError)
+    expect(err).toMatchObject({ code: 'integration_consent_required', adminConsentUrl: 'https://admin.test/c' })
+  })
+
+  it('throws the gateway’s error when connect fails', async () => {
+    fetchMock.mockResolvedValue(json({ error: { code: 'invalid_request', message: 'bad returnTo' } }, { status: 400 }))
+    await expect(connectUrl('zoom', { endUser, returnTo: 'https://evil.test' })).rejects.toMatchObject({
+      code: 'invalid_request',
+      status: 400,
+    })
   })
 })

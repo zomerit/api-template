@@ -5,14 +5,25 @@
  *
  *   integrations.request(key, { method, path, query?, headers?, body? })   call the provider's API
  *   integrations.isConnected(key)                                           degrade gracefully
+ *   …each also takes `{ endUser }` to act as one of the app's own users, who connect their own
+ *   account with connectUrl / grantedScopes / disconnect / disconnectAll
  *   integrations.on(key, eventType, handler)                                receive the provider's events
  */
-import { isConnected, request } from './client'
+import { adminConsentUrl, connectUrl, disconnect, disconnectAll, grantedScopes, isConnected, request } from './client'
 import { on } from './events'
 
-export const integrations = { request, isConnected, on }
+export const integrations = {
+  request,
+  isConnected,
+  on,
+  connectUrl,
+  grantedScopes,
+  adminConsentUrl,
+  disconnect,
+  disconnectAll,
+}
 
 export { IntegrationError } from './errors'
 export { registerIntegrationEventsRoute } from './events'
-export type { IntegrationRequest, IntegrationResponse } from './client'
+export type { ConnectUrlOptions, EndUserOptions, IntegrationRequest, IntegrationResponse } from './client'
 export type { EventHandler, IntegrationEvent } from './events'
