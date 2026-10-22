@@ -285,7 +285,17 @@ Twilio, Shopify and the rest of the Integrations page — use **`_internal/featu
   `invoice.paid`, a Telegram message); the route Sapilon calls is already mounted. Register handlers at
   startup, and make them idempotent — `event.id` is stable across retries.
 - A provider error is a normal return (`status >= 400`); a gateway failure throws `IntegrationError` with a
-  `code` (`integration_not_connected`, `integration_expired`, `integration_request_not_allowed`, `rate_limited`).
+  `code` (`integration_not_connected`, `integration_expired`, `integration_request_not_allowed`,
+  `integration_consent_required`, `rate_limited`).
+- **Your users' own accounts.** When the app must act as each person (their calendar, their meetings), do not
+  use the owner's connection: pass `{ endUser }` (your id for the person) to `request` and `isConnected`,
+  send them to **`integrations.connectUrl(key, { endUser, scopes, returnTo })`** (it returns to a path of the
+  app with `?connected=<key>` or `?error=<code>`), and read **`grantedScopes`**. **`disconnect`** ends one,
+  **`disconnectAll({ endUser })`** every one of a person — call it when you delete their account. Ask for the
+  fewest scopes a feature needs and ask again later for more. A request whose scope was not granted throws
+  `integration_consent_required`; when only a tenant admin can grant it, the error carries `adminConsentUrl`
+  (or ask ahead with `integrations.adminConsentUrl(key, { endUser })`). Which integrations allow this, and
+  their scopes, is in each guide (`integrations/<key>`: Google Meet, Microsoft Teams, Zoom).
 
 Rules: never put a provider token or API key in `.env`, never ask the user to paste one in chat, never add
 a provider SDK for these systems, never call their APIs with `fetch` yourself. The plugin reads its
