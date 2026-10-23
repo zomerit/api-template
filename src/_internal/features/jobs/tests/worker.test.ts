@@ -21,7 +21,7 @@ vi.mock('../../../app/monitor-reporter', () => ({
   reportJobFailure: (job: string) => holder.reported.push(job),
 }))
 
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { defineJob, setJobsForTests } from '../index'
 import { jobRuns, jobSchedules } from '../schema'
 import { drain, resetWorkerForTests, syncSchedules, tick } from '../worker'
@@ -111,7 +111,12 @@ describe.skipIf(!hasTestDatabase())('Background jobs worker (RFC 0133 §6)', () 
     let [run] = await runs()
     expect(run).toMatchObject({ status: 'failed', attempt: 1, lastError: 'boom' })
     expect(run.runAt.getTime()).toBeGreaterThan(Date.now() + 20_000)
-    await t.db.update(jobRuns).set({ runAt: new Date() }).where(eq(jobRuns.id, run.id))
+    // Due by the database's clock, as the worker judges it (`run_at <= now()`): Postgres in Docker
+    // can run a little behind this process, and a `new Date()` here was then not yet due.
+    await t.db
+      .update(jobRuns)
+      .set({ runAt: sql`now()` })
+      .where(eq(jobRuns.id, run.id))
     await drain({ slots: 1, deadline: until() })
     ;[run] = await runs()
     expect(run).toMatchObject({ status: 'dead', attempt: 2 })
@@ -134,7 +139,10 @@ describe.skipIf(!hasTestDatabase())('Background jobs worker (RFC 0133 §6)', () 
   it('never overlaps a concurrency-1 job', async () => {
     for (let i = 0; i < 4; i++) await single.run()
     for (let i = 0; i < 6 && (await runs()).some((r) => r.status !== 'succeeded'); i++) {
-      await t.db.update(jobRuns).set({ runAt: new Date() }).where(eq(jobRuns.status, 'queued'))
+      await t.db
+        .update(jobRuns)
+        .set({ runAt: sql`now()` })
+        .where(eq(jobRuns.status, 'queued'))
       await drain({ slots: 4, deadline: until() })
     }
     expect(maxOverlap).toBe(1)
