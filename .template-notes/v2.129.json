@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.129",
+  "released": "2026-10-23",
+  "impact": "internal",
+  "title": "Internal test reliability improvements",
+  "summary": "Internal test infrastructure was updated to fix a timing issue in background job tests, with no change to app behavior.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Fixed unreliable background job tests caused by clock differences in test environments"
+    }
+  ],
+  "breaking": []
+}
