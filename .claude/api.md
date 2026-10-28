@@ -311,10 +311,14 @@ A key for any other system (a weather API, a payment gateway nobody catalogued) 
 - **`secrets.get('NAME')`** returns the value for the running server, or throws `SecretMissingError`.
 - **`secrets.has('NAME')`** before you rely on one, when the feature can degrade gracefully.
 
+A **variable** is the same thing with its Secret switch off: a setting that differs per server and isn't secret
+(a provider, a base URL, a mode). It is read the same way, and the Secrets block shows it with `(variable)` and its
+value on each server — use that instead of hard-coding a per-server choice, and tell the user to change it there.
+
 Rules: never ask the user for a key in chat, never write one to `.env`, code, tests or fixtures, and never put
 one in the web app (`VITE_` names are refused: they are published to every visitor). When a name isn't listed
 in the Secrets block of your context, **write the code against `secrets.get`, then tell the user to add that name
-on Services › Secrets** (it opens with the name filled in). In tests, set values with
+on Services › Secrets & variables** (it opens with the name filled in). In tests, set values with
 `setSecretsForTests({ NAME: 'x' })`. Names are `UPPER_SNAKE_CASE`. Locally outside the Build Server,
 `process.env.NAME` from the gitignored `.env` is the fallback, so a developer can run the app by hand.
 
