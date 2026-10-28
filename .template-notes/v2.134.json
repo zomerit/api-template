@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.134",
+  "released": "2026-10-28",
+  "impact": "internal",
+  "title": "Security patches and maintenance",
+  "summary": "This update applies routine security patches to several internal dependencies, keeping your app up to date with no changes to features or functionality.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Security patches applied to keep the app safe and up to date"
+    }
+  ],
+  "breaking": []
+}
