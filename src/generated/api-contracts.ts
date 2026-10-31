@@ -328,6 +328,8 @@ export type CallbackRequest = HttpRequest & {
     state?: string
     error?: string
     error_description?: string
+    iss?: string
+    session_state?: string
   }
   body: never
 }

@@ -845,6 +845,24 @@ export const openapi = {
               type: 'string',
             },
           },
+          {
+            name: 'iss',
+            in: 'query',
+            required: false,
+            allowReserved: true,
+            schema: {
+              type: 'string',
+            },
+          },
+          {
+            name: 'session_state',
+            in: 'query',
+            required: false,
+            allowReserved: true,
+            schema: {
+              type: 'string',
+            },
+          },
         ],
         responses: {
           '302': {
