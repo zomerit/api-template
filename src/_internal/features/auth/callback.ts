@@ -3,6 +3,7 @@ import { config } from '@/config'
 import { WEB_LOGIN_CALLBACK_PATH } from '@/constants'
 import { CallbackRequest, CallbackResponse, HttpResponse, HttpStatus } from '@/generated'
 import { AccountSuspendedError } from '@internal/features/access/errors'
+import { trimTrailing } from '@internal/utils/trim-trailing'
 import { joinURL } from 'ufo'
 import { createSessionExchangeToken, decodeAuthState, keepRefreshCookie, resolveLoginReturn } from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
@@ -14,6 +15,14 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   const { back, pkce, relogin } = decodeAuthState(req.params.state ?? '')
   const origin = resolveLoginReturn(back, config.homePageUrl, config.corsAllowedOrigins)
   const loginCallbackUrl = joinURL(origin, WEB_LOGIN_CALLBACK_PATH)
+
+  // RFC 9207 — a provider that names itself (Keycloak, Entra ID) must be the one configured: a
+  // response from another provider is never redeemed or handed on. Cognito sends no `iss`.
+  if (req.params.iss && !sameIssuer(req.params.iss, config.oidc?.issuer)) {
+    logger.warn(`auth/callback: refused a response from issuer ${req.params.iss.slice(0, 200)}`)
+    const params = new URLSearchParams({ error: 'invalid_issuer' })
+    return new HttpResponse(HttpStatus.TEMPORARY_REDIRECT, { redirectUrl: `${loginCallbackUrl}?${params}` })
+  }
 
   // The provider turned the sign-in away (RFC 0121 §9: an invite-only app refusing a Google account
   // nobody invited) — hand the reason to the app, which shows it, instead of failing validation here.
@@ -63,6 +72,11 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
     if (error instanceof AccountSuspendedError) return new HttpResponse(HttpStatus.FORBIDDEN, error.message)
     return new HttpResponse(HttpStatus.INTERNAL_SERVER_ERROR, logSignInFailure('login callback', error))
   }
+}
+
+/** Issuer identifiers compare as strings (RFC 9207 §2.4), give or take a trailing slash. */
+function sameIssuer(sent: string, configured: string | undefined): boolean {
+  return configured !== undefined && trimTrailing(sent, '/') === trimTrailing(configured, '/')
 }
 
 function sameOrigin(a: string, b: string): boolean {

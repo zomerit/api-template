@@ -1,6 +1,7 @@
 import assert from 'assert'
 import { custom, Issuer } from 'openid-client'
 import { joinURL } from 'ufo'
+import { trimTrailing } from '../utils/trim-trailing'
 import {
   API_LOGIN_CALLBACK_PATH,
   OIDC_AUTH_TIME_TOLERANCE,
@@ -63,6 +64,9 @@ export async function initOidcConfig(ssmParams: Record<string, string>, homePage
       scopes,
       loginCallbackUrl,
       authTimeTolerance: OIDC_AUTH_TIME_TOLERANCE,
+      // Each provider puts its keys somewhere else (Cognito `/.well-known/jwks.json`, Keycloak
+      // `/protocol/openid-connect/certs`); discovery says where. Cognito's path is the fallback.
+      jwksUri: oidcIssuer.metadata.jwks_uri ?? `${trimTrailing(issuer, '/')}/.well-known/jwks.json`,
     }
   } catch (error) {
     throw new Error(`Failed to discover OIDC issuer: ${issuer}`, { cause: error })

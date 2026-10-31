@@ -4,9 +4,16 @@ export interface TokenHeader {
 }
 
 export interface Claim {
-  first_name: string
-  last_name: string
-  token_use: string
+  first_name?: string
+  last_name?: string
+  /** The standard name claims (OpenID Connect Core §5.1); `first_name` / `last_name` win when both are there. */
+  given_name?: string
+  family_name?: string
+  /** Cognito's id/access mark. */
+  token_use?: string
+  /** Keycloak's id/access mark (`ID` / `Bearer`). */
+  typ?: string
+  aud: string | string[]
   auth_time: number
   iss: string
   sub: string

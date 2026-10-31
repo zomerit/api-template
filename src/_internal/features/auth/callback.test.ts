@@ -6,7 +6,11 @@ import { signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 vi.mock('@/app', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
 vi.mock('@/config', () => ({
-  config: { homePageUrl: 'https://web.acme.com', corsAllowedOrigins: 'https://web.acme.com,https://app.acme.com' },
+  config: {
+    homePageUrl: 'https://web.acme.com',
+    corsAllowedOrigins: 'https://web.acme.com,https://app.acme.com',
+    oidc: { issuer: 'https://idp.acme.com/realms/acme' },
+  },
 }))
 vi.mock('./lib/sign-in-with-code', () => ({
   signInWithAuthorizationCode: vi.fn(),
@@ -60,6 +64,24 @@ describe('GET /auth/callback', () => {
     const url = redirectOf(await callback(request({ code: 'c0de', state })))
     expect(url.origin + url.pathname).toBe('https://app.acme.com/login-callback')
     expect(url.searchParams.get('code')).toBe('c0de')
+    expect(signInWithAuthorizationCode).not.toHaveBeenCalled()
+  })
+
+  // RFC 9207 — Keycloak and Entra ID name themselves in the response; Cognito does not.
+  it('hands on a code whose iss is the configured issuer', async () => {
+    const state = encodeAuthState('https://app.acme.com', { pkce: true })
+    const url = redirectOf(
+      await callback(request({ code: 'c0de', state, iss: 'https://idp.acme.com/realms/acme/', session_state: 's1' }))
+    )
+    expect(url.searchParams.get('code')).toBe('c0de')
+  })
+
+  it('refuses a response another issuer sent, without handing on its code', async () => {
+    const state = encodeAuthState('https://app.acme.com', { pkce: true })
+    const url = redirectOf(await callback(request({ code: 'c0de', state, iss: 'https://idp.evil.test' })))
+    expect(url.origin + url.pathname).toBe('https://app.acme.com/login-callback')
+    expect(url.searchParams.get('error')).toBe('invalid_issuer')
+    expect(url.searchParams.has('code')).toBe(false)
     expect(signInWithAuthorizationCode).not.toHaveBeenCalled()
   })
 })

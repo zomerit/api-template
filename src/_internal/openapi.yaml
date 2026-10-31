@@ -536,6 +536,21 @@ paths:
           allowReserved: true
           schema:
             type: string
+        # RFC 9207 — the provider that issued the code (Keycloak, Entra ID); checked against the
+        # configured issuer. Cognito doesn't send it.
+        - name: iss
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+        # The provider's own session id (OpenID Connect Session Management); Keycloak sends it. Unused.
+        - name: session_state
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
       responses:
         '302':
           description: 'Redirect after successful authentication'

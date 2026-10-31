@@ -44,6 +44,8 @@ export type OidcConfig = {
   scopes: string
   loginCallbackUrl: string
   authTimeTolerance: number
+  /** Where the provider publishes its signing keys — the discovery document's `jwks_uri`. */
+  jwksUri: string
   client: Client
 }
 

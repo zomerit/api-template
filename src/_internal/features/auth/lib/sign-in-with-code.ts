@@ -41,9 +41,14 @@ export async function sessionFromIdToken(idToken: string): Promise<UserSession> 
   const oidc = config.oidc
   if (!oidc) throw new Error('OIDC is not configured on this API — login is unavailable.')
 
-  const { email, first_name, last_name, sub } = await decodeToken(oidc.issuer, oidc.authTimeTolerance, idToken)
+  const claim = await decodeToken(oidc, idToken)
+  const { email, sub } = claim
 
-  const account = await getOrCreateAccount(email, first_name, last_name)
+  const account = await getOrCreateAccount(
+    email,
+    claim.first_name ?? claim.given_name,
+    claim.last_name ?? claim.family_name
+  )
 
   return createSession({
     acc: account.id,
