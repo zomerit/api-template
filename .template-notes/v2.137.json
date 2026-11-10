@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.137",
+  "released": "2026-11-10",
+  "impact": "visible",
+  "title": "Stronger login security checks",
+  "summary": "Sign-in responses from unexpected identity providers are now automatically rejected, and token validation has been made more robust across different provider types.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Sign-in attempts from unauthorized identity providers are now blocked and rejected"
+    },
+    {
+      "kind": "improvement",
+      "text": "Login token checks now work correctly with Keycloak, Entra ID, and Cognito"
+    },
+    {
+      "kind": "fix",
+      "text": "Security patches applied to two dependencies flagged by automated vulnerability checks"
+    }
+  ],
+  "breaking": []
+}
