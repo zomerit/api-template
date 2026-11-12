@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.140",
+  "released": "2026-11-12",
+  "impact": "internal",
+  "title": "More reliable automated test runs",
+  "summary": "The automated API test script now works correctly when run on hosted test infrastructure, preserving the database connection settings it is given.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Automated tests no longer fail when run on hosted testing servers"
+    }
+  ],
+  "breaking": []
+}
