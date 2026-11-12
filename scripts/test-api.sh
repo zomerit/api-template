@@ -6,6 +6,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# A database the caller names wins over .env. A server that keeps this project's database
+# somewhere .env does not point (Sapilon's hosted test runs) hands it over this way, with the TLS
+# setting that server needs in the URL's query.
+GIVEN_DATABASE_URL="${DATABASE_URL:-}"
+
 if [ -f .env ]; then
   set -a
   # shellcheck disable=SC1091
@@ -13,15 +18,31 @@ if [ -f .env ]; then
   set +a
 fi
 
+if [ -n "$GIVEN_DATABASE_URL" ]; then
+  DATABASE_URL="$GIVEN_DATABASE_URL"
+fi
 : "${DATABASE_URL:?DATABASE_URL is required}"
+
+# The URL without its query, and the query on its own: the test database is the same server and
+# the same role under another name, so whatever the query asks for (`?sslmode=…`) applies to it too.
+# Dropping it left the api under test connecting unencrypted to a server that refuses that.
+DATABASE_URL_BASE="${DATABASE_URL%%\?*}"
+DATABASE_URL_QUERY=""
+case "$DATABASE_URL" in
+  *\?*) DATABASE_URL_QUERY="?${DATABASE_URL#*\?}" ;;
+esac
+
+# psql is libpq, which has no `sslmode=no-verify` — node-postgres's name for "encrypt, but do not
+# check the certificate", and the form a deployed api's URL uses. libpq calls the same thing `require`.
+psql_url() { printf '%s' "${1//sslmode=no-verify/sslmode=require}"; }
 
 SUFFIX="${TEST_DB_SUFFIX:-$(date +%s)}"
 # Scoped to the project's own database, because every project on a shared Postgres server can
 # now create databases: two of them starting a local run in the same second would otherwise
 # pick the same name, and the first to finish would drop the other's database mid-run.
-DEV_DB_NAME="$(basename "${DATABASE_URL%%\?*}")"
+DEV_DB_NAME="$(basename "$DATABASE_URL_BASE")"
 DB_NAME="test_$(printf '%s_%s' "$DEV_DB_NAME" "$SUFFIX" | tr -c 'A-Za-z0-9_' '_')"
-TEST_DATABASE_URL="${DATABASE_URL%/*}/${DB_NAME}"
+TEST_DATABASE_URL="${DATABASE_URL_BASE%/*}/${DB_NAME}${DATABASE_URL_QUERY}"
 PORT="${TEST_PORT:-3901}"
 BASE_URL="http://localhost:${PORT}"
 
@@ -29,7 +50,7 @@ BASE_URL="http://localhost:${PORT}"
 # a per-project role is granted CONNECT on its own database and nothing else, so it cannot
 # open `postgres` at all.
 CREATE_LOG="$(mktemp)"
-if ! psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB_NAME\"" 2>"$CREATE_LOG"; then
+if ! psql "$(psql_url "$DATABASE_URL")" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB_NAME\"" 2>"$CREATE_LOG"; then
   cat "$CREATE_LOG" >&2
   rm -f "$CREATE_LOG"
   ROLE="${DATABASE_URL#*://}"
@@ -48,13 +69,13 @@ cleanup() {
     wait "$SERVER_PID" 2>/dev/null || true
   fi
   rm -f "$SERVER_LOG"
-  psql "$DATABASE_URL" -q -c "DROP DATABASE IF EXISTS \"$DB_NAME\" WITH (FORCE)" || true
+  psql "$(psql_url "$DATABASE_URL")" -q -c "DROP DATABASE IF EXISTS \"$DB_NAME\" WITH (FORCE)" || true
 }
 trap cleanup EXIT
 
 # Every uuid key defaults to gen_uuid_v7(), which lives in the database rather than in a
 # migration — a brand-new database has to be given it before the schema will build.
-psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
+psql "$(psql_url "$TEST_DATABASE_URL")" -v ON_ERROR_STOP=1 -q <<'SQL'
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE OR REPLACE FUNCTION public.gen_uuid_v7()
 RETURNS uuid LANGUAGE sql VOLATILE AS $$
