@@ -22,6 +22,20 @@ clients add it via `baseUrl: '/api'`. A path that carries the prefix itself is s
 doubled `/api/api/...`, so every hand-written or service-to-service call to the obvious URL
 404s with `No handler found for <METHOD> <path>`.
 
+**`nullable` always sits beside a `type`.** The request validator refuses a schema with
+`nullable` and no `type`, and then answers every route — sign-in included — with HTTP 500.
+A nullable reference wraps the `$ref` in `allOf` and carries the referenced schema's type:
+
+```yaml
+origin:
+  type: object
+  nullable: true
+  allOf:
+    - $ref: '#/components/schemas/PersonOrigin'
+```
+
+`npm run api:generate` refuses a spec that breaks this, naming each schema.
+
 ## Database — IDs
 
 Every primary and foreign key `id` column is a UUID v7 — ``uuid().default(sql`gen_uuid_v7()`)`` (time-ordered, keeps B-tree indexes sequential). Never `integer()` autoincrement; an FK column referencing an `id` is `uuid()` too.
@@ -77,6 +91,36 @@ Each migration is an `api/db/NNNN_<name>.sql` file, listed in `api/db/meta/_jour
 **Platform tables are not yours to migrate.** The tables listed in `src/_internal/db/schema.ts` (the access model's, and future plugin tables) are created by the platform's own migrations in `src/_internal/db/NNNN_*.sql`, which run before yours on every server and are replaced on each platform update. Never write a migration for them, never re-export them from `src/db/schema.ts` (`db:generate` would copy them into `api/db/`), never edit those files. Your migrations may reference platform tables — insert into them, or point a column at their ids.
 
 **Enums:** Postgres enum types are **PascalCase** (`OrgSize`, `TaskStatus`). New enums follow the same casing — `casing: 'snake_case'` applies to column names only, not enums.
+
+## Database — row-level security
+
+To keep one tenant's rows from another's with PostgreSQL policies, follow these five rules. The app connects as one role that owns its tables on every server (your laptop, the Build Server, the test run, Rehearsal and Live), and is never a superuser and never has `BYPASSRLS`. An owner skips a table's policies unless the table says `FORCE`, so a policy that works the same everywhere needs all of this:
+
+1. **Every table with a policy gets `ENABLE` and `FORCE ROW LEVEL SECURITY`**, in the migration that creates the policy:
+
+   ```sql
+   ALTER TABLE "staff" ENABLE ROW LEVEL SECURITY;
+   --> statement-breakpoint
+   ALTER TABLE "staff" FORCE ROW LEVEL SECURITY;
+   --> statement-breakpoint
+   CREATE POLICY tenant_isolation ON "staff" USING (tenant_id = current_setting('app.tenant_id'));
+   ```
+
+2. **The handler sets the tenant inside the transaction that runs the query**, on the same connection: `SELECT set_config('app.tenant_id', $1, true)` (the `true` keeps it to this transaction), then the query.
+3. **The seed and the tests write rows the way a handler does**: one tenant at a time, with the setting. One `INSERT` for two tenants fails the policy — that is the policy working.
+4. **A migration that must touch every tenant's rows (a backfill) turns `FORCE` off and on again around its statements, in the same file.** A migration file is one transaction, so no request ever sees the table unforced:
+
+   ```sql
+   ALTER TABLE "staff" NO FORCE ROW LEVEL SECURITY;
+   --> statement-breakpoint
+   UPDATE "staff" SET region = 'eu' WHERE region IS NULL;
+   --> statement-breakpoint
+   ALTER TABLE "staff" FORCE ROW LEVEL SECURITY;
+   ```
+
+5. **Never test isolation by reading the table with `run_sql` alone.** The test is a contract test that signs in as a second tenant and gets a 404 for the first tenant's record.
+
+`npm run test:api` checks this before it runs a test, and stops with a sentence when it fails. A table named with its `ALTER TABLE … FORCE ROW LEVEL SECURITY;` statement is yours to fix. A message that says the run's login bypasses row-level security, and that no test failed, is not a problem in the project's code: don't change the code, and don't call an expert for it — send it as "Report a bug" from Help, which is never charged.
 
 ## Database — the data manifest
 
