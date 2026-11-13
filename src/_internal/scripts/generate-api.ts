@@ -14,6 +14,7 @@ import fs from 'fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
 import { load } from 'js-yaml'
+import { assertNullablesHaveType } from '../utils/openapi-checks'
 
 /**
  * A node of the parsed OpenAPI document. The spec is arbitrary YAML — this script walks it,
@@ -253,7 +254,12 @@ async function generateApiContracts(openapi: SpecNode) {
 
 const enumType = (values: SpecNode[]) => values.map((v) => `'${v}'`).join(' | ')
 
-function requestTypeLines(base: string, method: string, def: SpecNode, resolveRef: (ref: string) => SpecNode): string[] {
+function requestTypeLines(
+  base: string,
+  method: string,
+  def: SpecNode,
+  resolveRef: (ref: string) => SpecNode
+): string[] {
   const { parameters = [], requestBody } = def
   const lines = [`export type ${base}Request = HttpRequest & {`, ...paramsLines(parameters)]
   if (requestBody) {
@@ -364,6 +370,7 @@ async function main() {
 
   const { spec, operationSourceMap } = await loadSpec(yamlPath)
   assertUniqueOperationNames(spec)
+  assertNullablesHaveType(spec)
 
   await generateApiContracts(spec)
   await generateOperationHandlers(spec, operationSourceMap)
