@@ -10,6 +10,10 @@ cd "$(dirname "$0")/.."
 # somewhere .env does not point (Sapilon's hosted test runs) hands it over this way, with the TLS
 # setting that server needs in the URL's query.
 GIVEN_DATABASE_URL="${DATABASE_URL:-}"
+# A ready-made test database wins the same way. A server whose project role may not create
+# databases (every hosted Build database: RFC 0147) makes the database itself, owned by that role,
+# and gives its URL here; the script then creates nothing and drops that one on the way out.
+GIVEN_TEST_DATABASE_URL="${TEST_DATABASE_URL:-}"
 
 if [ -f .env ]; then
   set -a
@@ -22,6 +26,9 @@ if [ -n "$GIVEN_DATABASE_URL" ]; then
   DATABASE_URL="$GIVEN_DATABASE_URL"
 fi
 : "${DATABASE_URL:?DATABASE_URL is required}"
+# Exported for scripts/check-rls: whether this run's login was handed over by a server (Sapilon's to
+# fix when it bypasses row-level security) or comes from this checkout's own .env (the person's).
+if [ -n "$GIVEN_DATABASE_URL" ]; then export TEST_DATABASE_GIVEN=1; fi
 
 # The URL without its query, and the query on its own: the test database is the same server and
 # the same role under another name, so whatever the query asks for (`?sslmode=…`) applies to it too.
@@ -57,12 +64,19 @@ if [ "${#SCOPE}" -gt "$MAX_SCOPE" ]; then
 fi
 DB_NAME="test_${SCOPE}_${SAFE_SUFFIX}"
 TEST_DATABASE_URL="${DATABASE_URL_BASE%/*}/${DB_NAME}${DATABASE_URL_QUERY}"
+if [ -n "$GIVEN_TEST_DATABASE_URL" ]; then
+  # The server made it: its name is the last segment of the path, without the query.
+  TEST_DATABASE_URL="$GIVEN_TEST_DATABASE_URL"
+  GIVEN_TEST_BASE="${GIVEN_TEST_DATABASE_URL%%\?*}"
+  DB_NAME="${GIVEN_TEST_BASE##*/}"
+fi
 PORT="${TEST_PORT:-3901}"
 BASE_URL="http://localhost:${PORT}"
 
 # CREATE/DROP DATABASE run from the project's own database, never from `<server>/postgres`:
 # a per-project role is granted CONNECT on its own database and nothing else, so it cannot
-# open `postgres` at all.
+# open `postgres` at all. Skipped when the server gave us the test database.
+if [ -z "$GIVEN_TEST_DATABASE_URL" ]; then
 CREATE_LOG="$(mktemp)"
 if ! psql "$(psql_url "$DATABASE_URL")" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB_NAME\"" 2>"$CREATE_LOG"; then
   cat "$CREATE_LOG" >&2
@@ -82,6 +96,7 @@ if ! psql "$(psql_url "$DATABASE_URL")" -v ON_ERROR_STOP=1 -q -c "CREATE DATABAS
   exit 1
 fi
 rm -f "$CREATE_LOG"
+fi
 
 SERVER_PID=""
 SERVER_LOG="$(mktemp)"
@@ -123,6 +138,11 @@ SQL
 # order. A migration that fails on a fresh database fails here, rather than on the next new server
 # or at publish.
 DATABASE_URL="$TEST_DATABASE_URL" npx tsx src/_internal/scripts/migrate.ts
+
+# Row-level security only means something if the login the run uses is subject to it, and the app
+# owns its tables: stop with a sentence when it is not, rather than let an isolation test pass or
+# fail for a reason nobody can see (src/_internal/scripts/check-rls.ts).
+DATABASE_URL="$TEST_DATABASE_URL" npx tsx src/_internal/scripts/check-rls.ts
 
 # Then schema.ts is pushed over it (with the platform tables — the config `db:deploy` uses). Built
 # from the migrations, the database should already match, so the push must find nothing to do:
