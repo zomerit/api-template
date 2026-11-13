@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.142",
+  "released": "2026-11-13",
+  "impact": "internal",
+  "title": "More reliable test database setup",
+  "summary": "The API test script now handles long project names correctly, so test runs no longer collide or fail unexpectedly when database names are long.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Test runs no longer interfere with each other when project names are long"
+    },
+    {
+      "kind": "fix",
+      "text": "Failed test setup now shows a clearer, more accurate error message"
+    }
+  ],
+  "breaking": []
+}
