@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.143",
+  "released": "2026-11-13",
+  "impact": "internal",
+  "title": "Stronger data isolation checks",
+  "summary": "The test suite now automatically verifies that tenant data is properly isolated before running any tests, and the API spec generator catches a configuration mistake that previously caused every page to return an error.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "A spec mistake that silently broke every screen now fails at build time with a clear message."
+    },
+    {
+      "kind": "feature",
+      "text": "Tests now stop early with a plain explanation if tenant data isolation is not enforced."
+    },
+    {
+      "kind": "improvement",
+      "text": "Hosted test runs can supply their own database, supporting servers that cannot create databases."
+    }
+  ],
+  "breaking": []
+}
