@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { assertNullablesHaveType, findTypelessNullables } from './openapi-checks'
 
 const ref = (name: string) => ({ allOf: [{ $ref: `#/components/schemas/${name}` }] })
