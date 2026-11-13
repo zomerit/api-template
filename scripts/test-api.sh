@@ -41,7 +41,21 @@ SUFFIX="${TEST_DB_SUFFIX:-$(date +%s)}"
 # now create databases: two of them starting a local run in the same second would otherwise
 # pick the same name, and the first to finish would drop the other's database mid-run.
 DEV_DB_NAME="$(basename "$DATABASE_URL_BASE")"
-DB_NAME="test_$(printf '%s_%s' "$DEV_DB_NAME" "$SUFFIX" | tr -c 'A-Za-z0-9_' '_')"
+# Postgres cuts a name at 63 bytes and says nothing. A long project database name (a hosted one is
+# `dev_<project id>_<user id>`, 77 characters) used to push the suffix past that cut, so every run
+# asked for the same name: two runs at once shared one database, and a database a killed run left
+# behind failed every run after it. The suffix is what makes a run its own, so it is kept whole and
+# the scope gives way — cut, and closed with a checksum of the full name, so two projects whose
+# names start alike still get different ones.
+MAX_DB_NAME=63
+SAFE_SUFFIX="$(printf '%s' "$SUFFIX" | tr -c 'A-Za-z0-9_' '_' | cut -c1-24)"
+SCOPE="$(printf '%s' "$DEV_DB_NAME" | tr -c 'A-Za-z0-9_' '_')"
+MAX_SCOPE=$((MAX_DB_NAME - ${#SAFE_SUFFIX} - 6)) # "test_" and the "_" before the suffix
+if [ "${#SCOPE}" -gt "$MAX_SCOPE" ]; then
+  SCOPE_SUM="$(printf '%s' "$DEV_DB_NAME" | cksum | cut -d' ' -f1)"
+  SCOPE="$(printf '%s' "$SCOPE" | cut -c1-$((MAX_SCOPE - ${#SCOPE_SUM} - 1)))_${SCOPE_SUM}"
+fi
+DB_NAME="test_${SCOPE}_${SAFE_SUFFIX}"
 TEST_DATABASE_URL="${DATABASE_URL_BASE%/*}/${DB_NAME}${DATABASE_URL_QUERY}"
 PORT="${TEST_PORT:-3901}"
 BASE_URL="http://localhost:${PORT}"
@@ -53,10 +67,18 @@ CREATE_LOG="$(mktemp)"
 if ! psql "$(psql_url "$DATABASE_URL")" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB_NAME\"" 2>"$CREATE_LOG"; then
   cat "$CREATE_LOG" >&2
   rm -f "$CREATE_LOG"
-  ROLE="${DATABASE_URL#*://}"
-  ROLE="${ROLE%%@*}"
-  echo "could not create the test database — the role in DATABASE_URL needs CREATEDB:" >&2
-  echo "  ALTER ROLE \"${ROLE%%:*}\" CREATEDB;" >&2
+  # Only a role that may not create databases is told to get CREATEDB: said for every failure, it
+  # sent people to alter a role that was fine when the name was simply taken.
+  CAN_CREATE="$(psql "$(psql_url "$DATABASE_URL")" -Atq \
+    -c "SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user" 2>/dev/null || true)"
+  if [ "$CAN_CREATE" = "f" ]; then
+    ROLE="${DATABASE_URL#*://}"
+    ROLE="${ROLE%%@*}"
+    echo "could not create the test database — the role in DATABASE_URL needs CREATEDB:" >&2
+    echo "  ALTER ROLE \"${ROLE%%:*}\" CREATEDB;" >&2
+  else
+    echo "could not create the test database \"$DB_NAME\" — the reason is the error above." >&2
+  fi
   exit 1
 fi
 rm -f "$CREATE_LOG"
