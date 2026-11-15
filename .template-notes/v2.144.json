@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.144",
+  "released": "2026-11-15",
+  "impact": "internal",
+  "title": "Safer Sign-In Redirect Handling",
+  "summary": "Sign-in redirects to local development addresses are now only permitted when the app is running in a development or test environment, closing a potential security gap on deployed servers.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "Deployed apps no longer allow sign-in redirects back to localhost addresses"
+    },
+    {
+      "kind": "improvement",
+      "text": "Local development and test environments continue to work as before for developers"
+    },
+    {
+      "kind": "fix",
+      "text": "Database migration scripts with comments now run correctly without errors"
+    }
+  ],
+  "breaking": []
+}
