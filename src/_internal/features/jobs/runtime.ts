@@ -64,14 +64,18 @@ export function startJobLoop(): { stop(): Promise<void> } {
           logger.error(`[jobs] drain failed: ${(error as Error).message}`)
         })
       await running
+      // Every way out removes the abort listener — one left behind per poll piles up on the
+      // long-lived signal (MaxListenersExceededWarning after ten seconds, a leak after that).
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, POLL_MS)
-        timer.unref?.()
-        poke = () => {
+        const wake = () => {
           clearTimeout(timer)
+          controller.signal.removeEventListener('abort', wake)
           resolve()
         }
-        controller.signal.addEventListener('abort', () => resolve(), { once: true })
+        const timer = setTimeout(wake, POLL_MS)
+        timer.unref?.()
+        poke = wake
+        controller.signal.addEventListener('abort', wake, { once: true })
       })
       poke = null
     }
