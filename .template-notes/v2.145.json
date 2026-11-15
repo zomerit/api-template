@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.145",
+  "released": "2026-11-15",
+  "impact": "internal",
+  "title": "Background Job Stability Improvement",
+  "summary": "A memory leak in the background job scheduler has been fixed, preventing gradual slowdowns or warnings in long-running apps.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Background job scheduler no longer leaks memory during extended app uptime"
+    }
+  ],
+  "breaking": []
+}
