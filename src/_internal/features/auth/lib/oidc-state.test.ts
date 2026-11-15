@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  trustsLocalhostReturns,
   decodeAuthState,
   encodeAuthState,
   isValidCodeChallenge,
@@ -77,8 +78,14 @@ describe('resolveLoginReturn (RFC 0117 §7)', () => {
     expect(resolveLoginReturn('not a url', home, allowed)).toBe(home)
   })
 
-  it('trusts a localhost dev origin with a path', () => {
-    expect(resolveLoginReturn('http://localhost:5175/studio/', home, allowed)).toBe('http://localhost:5175/studio/')
+  // RFC 0149 §7 — a laptop's return is a laptop api's to trust, never a server's.
+  it('trusts a localhost origin, with its path, only when allowed', () => {
+    const local = 'http://localhost:5175/studio/'
+    expect(resolveLoginReturn(local, home, allowed, { allowLocalhost: true })).toBe(local)
+    expect(resolveLoginReturn(local, home, allowed)).toBe(home)
+    expect(resolveLoginReturn('http://127.0.0.1:5173', home, allowed)).toBe(home)
+    expect(resolveLoginOrigin(local, home, allowed)).toBe(home)
+    expect(resolveLoginOrigin(local, home, allowed, { allowLocalhost: true })).toBe('http://localhost:5175')
   })
 
   it('keeps the old name, which answers the origin alone', () => {
@@ -86,5 +93,15 @@ describe('resolveLoginReturn (RFC 0117 §7)', () => {
       'https://web.acme.sapilon.com'
     )
     expect(resolveLoginOrigin('https://evil.example.com/studio/', home, allowed)).toBe(home)
+  })
+})
+
+describe('trustsLocalhostReturns (RFC 0149 §7)', () => {
+  it('trusts a laptop, a Build Server and a test run, whose apps sit on other localhost ports', () => {
+    for (const env of ['dev', 'development', 'test']) expect(trustsLocalhostReturns(env)).toBe(true)
+  })
+
+  it('never trusts a deployed api', () => {
+    for (const env of ['prod', 'stage', 'preview', '']) expect(trustsLocalhostReturns(env)).toBe(false)
   })
 })

@@ -46,8 +46,10 @@ export function isValidCodeChallenge(challenge: string): boolean {
 /**
  * Resolve where to send the browser after login, guarding against open redirects.
  *
- * `back` is trusted only when its origin matches the home page origin, is listed in the CORS
- * allow-list, or is a localhost dev origin; otherwise this falls back to `homePageUrl`.
+ * `back` is trusted only when its origin matches the home page origin or is listed in the CORS
+ * allow-list; otherwise this falls back to `homePageUrl`. A localhost origin is trusted only with
+ * `allowLocalhost` — a laptop's api (RFC 0149 §7): on a server, anyone running something on their
+ * own localhost could be handed a signed-in return.
  *
  * RFC 0117 §7 — on one web address each app lives on a path, so `back` may carry it
  * (`https://web.x.com/studio/`). The origin is checked exactly as before; the path is kept only when it
@@ -55,7 +57,23 @@ export function isValidCodeChallenge(challenge: string): boolean {
  * `back` can never choose where on a trusted origin the browser lands. A `back` with no path behaves
  * as it always did and returns the bare origin.
  */
-export function resolveLoginReturn(back: string | undefined, homePageUrl: string, corsAllowedOrigins?: string): string {
+export type LoginReturnOptions = { allowLocalhost?: boolean }
+
+/**
+ * Whether an api running as `env` may hand a sign-in back to localhost: a developer's machine, a Build
+ * Server (`dev`, or `development` from its supervisor) or a test run, whose apps sit on other localhost
+ * ports than the home page. Every deployed api — Live, Rehearsal, any other name — may not.
+ */
+export function trustsLocalhostReturns(env: string): boolean {
+  return env === 'dev' || env === 'development' || env === 'test'
+}
+
+export function resolveLoginReturn(
+  back: string | undefined,
+  homePageUrl: string,
+  corsAllowedOrigins?: string,
+  options?: LoginReturnOptions
+): string {
   if (!back) return homePageUrl
   let origin: string
   let hostname: string
@@ -81,7 +99,7 @@ export function resolveLoginReturn(back: string | undefined, homePageUrl: string
   }
 
   const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1'
-  if (!allowed.has(origin) && !isLocalhost) return homePageUrl
+  if (!allowed.has(origin) && !(isLocalhost && options?.allowLocalhost)) return homePageUrl
   return SAFE_MOUNT.test(pathname) ? `${origin}${pathname}` : origin
 }
 
@@ -89,8 +107,13 @@ export function resolveLoginReturn(back: string | undefined, homePageUrl: string
 const SAFE_MOUNT = /^\/[a-z0-9-]+\/$/
 
 /** The same, reduced to the origin: what {@link resolveLoginReturn} returned before RFC 0117. */
-export function resolveLoginOrigin(back: string | undefined, homePageUrl: string, corsAllowedOrigins?: string): string {
-  const resolved = resolveLoginReturn(back, homePageUrl, corsAllowedOrigins)
+export function resolveLoginOrigin(
+  back: string | undefined,
+  homePageUrl: string,
+  corsAllowedOrigins?: string,
+  options?: LoginReturnOptions
+): string {
+  const resolved = resolveLoginReturn(back, homePageUrl, corsAllowedOrigins, options)
   try {
     return new URL(resolved).origin
   } catch {

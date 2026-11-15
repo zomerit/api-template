@@ -1,7 +1,14 @@
 import { logger } from '@/app'
 import { config } from '@/config'
 import { HttpResponse, HttpStatus, LogoutRequest, LogoutResponse } from '@/generated'
-import { clearRefreshCookie, encodeAuthState, openRefreshToken, readRefreshCookie, resolveLoginOrigin } from './lib'
+import {
+  clearRefreshCookie,
+  encodeAuthState,
+  openRefreshToken,
+  readRefreshCookie,
+  resolveLoginOrigin,
+  trustsLocalhostReturns,
+} from './lib'
 import { readPasswordRefreshToken } from './lib/native-sign-in'
 
 export default async (req: LogoutRequest): Promise<LogoutResponse> => {
@@ -28,7 +35,9 @@ export default async (req: LogoutRequest): Promise<LogoutResponse> => {
   // served from its own domain would otherwise be dropped on the platform host after signing
   // back in. That return trip rides in `state` — /auth/callback resolves it — not in
   // `redirect_uri`. resolveLoginOrigin guards the header against open redirects.
-  const origin = resolveLoginOrigin(requestOrigin(req), config.homePageUrl, config.corsAllowedOrigins)
+  const origin = resolveLoginOrigin(requestOrigin(req), config.homePageUrl, config.corsAllowedOrigins, {
+    allowLocalhost: trustsLocalhostReturns(config.env),
+  })
 
   try {
     // Cognito's end-session endpoint takes the *sign-in* parameters: it clears its session

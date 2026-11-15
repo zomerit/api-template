@@ -19,7 +19,8 @@ const API_ROOT = path.resolve(__dirname, '../../..')
 const MIGRATION_FILE = /^\d{4}_.+\.sql$/
 // "Already exists": relation/index, type/constraint, column, schema, function.
 const DUPLICATE_OBJECT_CODES = new Set(['42P07', '42710', '42701', '42P06', '42723'])
-const ENUM_VALUE_ADD = /^ALTER\s+TYPE\s+\S+\s+ADD\s+VALUE\s+/i
+// Leading comment lines allowed: a commented ADD VALUE must still commit before the transaction.
+const ENUM_VALUE_ADD = /^(?:[ \t]*--[^\n]*\n)*\s*ALTER\s+TYPE\s+\S+\s+ADD\s+VALUE\s+/i
 const DATA_STATEMENT = /^(INSERT|UPDATE|DELETE)\b/i
 
 type Migration = { name: string; file: string }

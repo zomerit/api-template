@@ -5,7 +5,13 @@ import { CallbackRequest, CallbackResponse, HttpResponse, HttpStatus } from '@/g
 import { AccountSuspendedError } from '@internal/features/access/errors'
 import { trimTrailing } from '@internal/utils/trim-trailing'
 import { joinURL } from 'ufo'
-import { createSessionExchangeToken, decodeAuthState, keepRefreshCookie, resolveLoginReturn } from './lib'
+import {
+  createSessionExchangeToken,
+  decodeAuthState,
+  keepRefreshCookie,
+  resolveLoginReturn,
+  trustsLocalhostReturns,
+} from './lib'
 import { logSignInFailure, signInWithAuthorizationCode } from './lib/sign-in-with-code'
 
 export default async (req: CallbackRequest): Promise<CallbackResponse> => {
@@ -13,7 +19,9 @@ export default async (req: CallbackRequest): Promise<CallbackResponse> => {
   // homePageUrl. Guards against open redirects — see resolveLoginReturn. On one web address
   // (RFC 0117) the return carries the app's path, so the sign-in lands back in the app it started from.
   const { back, pkce, relogin } = decodeAuthState(req.params.state ?? '')
-  const origin = resolveLoginReturn(back, config.homePageUrl, config.corsAllowedOrigins)
+  const origin = resolveLoginReturn(back, config.homePageUrl, config.corsAllowedOrigins, {
+    allowLocalhost: trustsLocalhostReturns(config.env),
+  })
   const loginCallbackUrl = joinURL(origin, WEB_LOGIN_CALLBACK_PATH)
 
   // RFC 9207 — a provider that names itself (Keycloak, Entra ID) must be the one configured: a
