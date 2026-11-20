@@ -4430,6 +4430,42 @@ export const openapi = {
         },
       },
     },
+    parameters: {
+      ListLimit: {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        description: 'Rows to return. Default 50, at most 200.',
+        schema: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 200,
+          default: 50,
+        },
+      },
+      ListOffset: {
+        name: 'offset',
+        in: 'query',
+        required: false,
+        description: 'Rows to skip before the first one returned.',
+        schema: {
+          type: 'integer',
+          minimum: 0,
+          default: 0,
+        },
+      },
+      ListSort: {
+        name: 'sort',
+        in: 'query',
+        required: false,
+        description: 'A field the list can be sorted by, ascending (`createdAt`) or descending (`-createdAt`).',
+        schema: {
+          type: 'string',
+          maxLength: 64,
+          pattern: '^-?[A-Za-z][A-Za-z0-9_]*$',
+        },
+      },
+    },
   },
   tags: [],
   servers: [],
