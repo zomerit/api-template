@@ -2394,6 +2394,41 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  # RFC 0151 §4.2 — the list contract's paging and sort, shared by every list endpoint:
+  #   parameters:
+  #     - $ref: '#/components/parameters/ListLimit'
+  #     - $ref: '#/components/parameters/ListOffset'
+  #     - $ref: '#/components/parameters/ListSort'
+  # The handler reads them with `parseListQuery` (`_internal/utils/list-query.ts`) and answers `{ items, total }`.
+  parameters:
+    ListLimit:
+      name: limit
+      in: query
+      required: false
+      description: Rows to return. Default 50, at most 200.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    ListOffset:
+      name: offset
+      in: query
+      required: false
+      description: Rows to skip before the first one returned.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    ListSort:
+      name: sort
+      in: query
+      required: false
+      description: A field the list can be sorted by, ascending (`createdAt`) or descending (`-createdAt`).
+      schema:
+        type: string
+        maxLength: 64
+        pattern: '^-?[A-Za-z][A-Za-z0-9_]*$'
   schemas:
     JobSummaryDto:
       type: object

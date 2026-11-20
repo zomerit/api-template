@@ -2,7 +2,8 @@ import { config } from '@/config'
 import { ENVIRONMENT_DEVELOPMENT } from '@/constants'
 import { type ApiOperation, createOperationMatcher } from '@internal/utils/openapi-matchers'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
-import rateLimit from 'express-rate-limit'
+import { verifySessionToken } from '@internal/features/auth/lib/session-token'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { OpenAPI } from 'openapi-types'
 
 export type RouteClass = 'auth' | 'public' | 'authed'
@@ -36,6 +37,23 @@ export function resolveRouteClass(apiPath: string, operation: ApiOperation | und
 }
 
 /**
+ * Whose budget an `authed` request spends: the signed-in account's, when the request carries a
+ * session token that verifies, otherwise the client IP's.
+ *
+ * Counting signed-in traffic per IP made everyone behind one address share 1,000 requests: an
+ * office, or one person with a few Studio tabs open, ran it out and the next tab opened on "Too
+ * many requests". The limiter runs before `authMiddleware`, so it checks the token itself — a
+ * forged or expired one is refused there with a 401 and is counted against its IP here, never
+ * against an account it names.
+ */
+export function authedRateLimitKey(req: Request, secret = config.authTokenSecret): string {
+  const header = req.headers.authorization
+  const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : undefined
+  const accountId = token ? verifySessionToken(token, secret)?.acc : undefined
+  return accountId ? `account:${accountId}` : ipKeyGenerator(req.ip ?? '')
+}
+
+/**
  * One `express-rate-limit` instance per class (limits from `config.security.rateLimits`,
  * never inline numbers), dispatched per-request by matching the same OpenAPI document the
  * auth middleware and router already resolve against. In-memory counters only make sense in
@@ -54,6 +72,7 @@ export function rateLimitByRouteClass(openapi: OpenAPI.Document): RequestHandler
     authed: rateLimit({
       ...config.security.rateLimits.authed,
       max: config.security.rateLimits.authed.max * multiplier,
+      keyGenerator: (req) => authedRateLimitKey(req),
     }),
   }
 

@@ -5,6 +5,7 @@ import { OpenAPI } from 'openapi-types'
 import { logger } from './logger'
 import { AccessDeniedError, AccountSuspendedError } from '@internal/features/access/errors'
 import { ServiceOffError } from '@internal/features/services/errors'
+import { ListQueryError } from '@internal/utils/list-query'
 import { reportServerError } from './monitor-reporter'
 
 /**
@@ -113,6 +114,12 @@ function handleRouteError(error: unknown, req: Request, res: Response, found: Op
     if (!res.headersSent) {
       res.status(error.status).json({ code: error.code, service: error.service, message: error.message })
     }
+    return
+  }
+  // A list endpoint refused `limit`, `offset` or `sort` (RFC 0151 §4.2) — the caller's mistake, said plainly.
+  if (error instanceof ListQueryError) {
+    if (!res.headersSent)
+      res.status(HttpStatus.BAD_REQUEST).json({ code: 'invalid_list_query', message: error.message })
     return
   }
   logger.error('Router error:', error)

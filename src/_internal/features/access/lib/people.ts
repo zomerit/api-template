@@ -4,7 +4,8 @@ import { accessRoleMembers, accessRoles } from '../schema'
 
 // RFC 0124 §8 — the people of an app: its accounts joined with the plugin's own columns, plus the
 // invitations nobody has accepted yet. `accounts` belongs to the app, so it is read with raw SQL, as
-// `describeAccounts` does; a project's `accounts` may lack `created`, which then reads as null.
+// `describeAccounts` does; its creation column is `created` or `created_at`, and one with neither
+// reads as null.
 
 export type PersonStatus = 'active' | 'invited' | 'expired' | 'suspended'
 
@@ -15,7 +16,7 @@ export type Person = {
   name: string | null
   roles: string[]
   status: PersonStatus
-  /** `accounts.created`, or the invitation's `invited_at`. */
+  /** When the account was created (`created` or `created_at`), or the invitation's `invited_at`. */
   joinedAt: string | null
   lastSignInAt: string | null
 }
@@ -48,15 +49,17 @@ type Row = {
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`)
 
-/** Postgres reports a missing column as 42703 — the app's `accounts` has no `created`. */
+/** Postgres reports a missing column as 42703 — the app's `accounts` has no such column. */
 const missingColumn = (error: unknown) =>
   ((error as { code?: string; cause?: { code?: string } })?.code ??
     (error as { cause?: { code?: string } })?.cause?.code) === '42703'
 
-const peopleSource = (withCreated: boolean) => sql`
+type CreatedColumn = 'created' | 'created_at' | null
+
+const peopleSource = (createdColumn: CreatedColumn) => sql`
   select a.id::text as id, 'account'::text as kind, a.email::text as email,
          nullif(btrim(concat_ws(' ', a.first_name, a.last_name)), '') as name,
-         ${withCreated ? sql`a.created::timestamptz` : sql`null::timestamptz`} as joined,
+         ${createdColumn ? sql`${sql.identifier('a')}.${sql.identifier(createdColumn)}::timestamptz` : sql`null::timestamptz`} as joined,
          p.last_sign_in_at,
          (case when p.suspended_at is not null then 'suspended' else 'active' end)::text as status,
          a.id::text as role_subject, null::text as invited_role
@@ -69,17 +72,22 @@ const peopleSource = (withCreated: boolean) => sql`
   where i.accepted_at is null and i.revoked_at is null
     and not exists (select 1 from accounts x where lower(x.email) = lower(i.email))`
 
-function withCreatedFallback<T>(run: (withCreated: boolean) => Promise<T>): Promise<T> {
-  return run(true).catch((error) => {
-    if (!missingColumn(error)) throw error
-    return run(false)
-  })
+/** Tries each name the creation column goes by, then none. */
+async function withCreatedFallback<T>(run: (createdColumn: CreatedColumn) => Promise<T>): Promise<T> {
+  for (const column of ['created', 'created_at'] as const) {
+    try {
+      return await run(column)
+    } catch (error) {
+      if (!missingColumn(error)) throw error
+    }
+  }
+  return run(null)
 }
 
 export async function countPeople(): Promise<PeopleCounts> {
-  const result = await withCreatedFallback((withCreated) =>
+  const result = await withCreatedFallback((createdColumn) =>
     db.execute<{ status: PersonStatus; count: number }>(
-      sql`select status, count(*)::int as count from (${peopleSource(withCreated)}) people group by status`
+      sql`select status, count(*)::int as count from (${peopleSource(createdColumn)}) people group by status`
     )
   )
   const counts: PeopleCounts = { total: 0, active: 0, invited: 0, expired: 0, suspended: 0 }
@@ -135,10 +143,10 @@ export async function listPeople(args: ListPeopleArgs): Promise<{ people: Person
   ].filter((part) => part !== undefined)
   const where = filters.length ? sql`where ${sql.join(filters, sql` and `)}` : sql``
 
-  const result = await withCreatedFallback((withCreated) =>
+  const result = await withCreatedFallback((createdColumn) =>
     db.execute<Row & { invited_role: string | null; role_subject: string | null }>(sql`
       select *, sort_key::text as sort_text from (
-        select people.*, coalesce(joined, 'epoch'::timestamptz) as sort_key from (${peopleSource(withCreated)}) people
+        select people.*, coalesce(joined, 'epoch'::timestamptz) as sort_key from (${peopleSource(createdColumn)}) people
       ) ordered ${where}
       order by sort_key desc, id desc limit ${limit + 1}`)
   )
@@ -169,9 +177,9 @@ export async function listPeople(args: ListPeopleArgs): Promise<{ people: Person
 /** One account or open invitation by id, in the list's shape; null when neither exists. */
 export async function findPerson(id: string): Promise<Person | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null
-  const result = await withCreatedFallback((withCreated) =>
+  const result = await withCreatedFallback((createdColumn) =>
     db.execute<Row & { invited_role: string | null }>(
-      sql`select * from (${peopleSource(withCreated)}) people where id = ${id} limit 1`
+      sql`select * from (${peopleSource(createdColumn)}) people where id = ${id} limit 1`
     )
   )
   const row = result.rows[0] as (Row & { invited_role: string | null }) | undefined

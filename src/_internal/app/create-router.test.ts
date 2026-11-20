@@ -9,7 +9,13 @@ const state = vi.hoisted(() => ({
   reported: [] as unknown[][],
 }))
 vi.mock('@/generated', () => ({
-  HttpStatus: { NOT_FOUND: 404, INTERNAL_SERVER_ERROR: 500, FORBIDDEN: 403, SERVICE_UNAVAILABLE: 503 },
+  HttpStatus: {
+    BAD_REQUEST: 400,
+    NOT_FOUND: 404,
+    INTERNAL_SERVER_ERROR: 500,
+    FORBIDDEN: 403,
+    SERVICE_UNAVAILABLE: 503,
+  },
   handlers: {
     uploadFile: async () => {
       throw state.throwError
@@ -28,6 +34,7 @@ vi.mock('./monitor-reporter', () => ({
 }))
 
 import { ServiceOffError } from '@internal/features/services/errors'
+import { ListQueryError } from '@internal/utils/list-query'
 import { createRouter } from './create-router'
 
 const openapi = {
@@ -57,6 +64,16 @@ describe('createRouter error handling', () => {
     })
     expect(state.logged.warn).toHaveLength(1)
     expect(state.logged.error).toHaveLength(0)
+    expect(state.reported).toHaveLength(0)
+  })
+
+  it('answers a ListQueryError with 400 and its message, without reporting it', async () => {
+    state.throwError = new ListQueryError("This list cannot be sorted by 'secret'")
+
+    const res = await request(app).post('/files/uploads')
+
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ code: 'invalid_list_query', message: "This list cannot be sorted by 'secret'" })
     expect(state.reported).toHaveLength(0)
   })
 

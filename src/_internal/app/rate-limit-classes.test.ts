@@ -1,5 +1,29 @@
+import type { UserSession } from '@/generated'
+import { signSessionToken } from '@internal/features/auth/lib/session-token'
+import type { Request } from 'express'
 import { describe, expect, it } from 'vitest'
-import { resolveRouteClass } from './rate-limit-classes'
+import { authedRateLimitKey, resolveRouteClass } from './rate-limit-classes'
+
+const SECRET = 'test-secret'
+
+function tokenFor(accountId: string, secret = SECRET, expiresAt = Date.now() + 60_000): string {
+  const session: UserSession = {
+    sid: `s-${accountId}`,
+    acc: accountId,
+    sub: accountId,
+    email: `${accountId}@example.com`,
+    firstName: 'Test',
+    lastName: 'User',
+    roles: [],
+    createdAt: Date.now(),
+    expiresAt,
+  }
+  return signSessionToken(session, secret)
+}
+
+function request(ip: string, authorization?: string): Request {
+  return { ip, headers: authorization ? { authorization } : {} } as Request
+}
 
 describe('resolveRouteClass', () => {
   it('classifies /auth/* paths as auth regardless of security requirements', () => {
@@ -34,5 +58,30 @@ describe('resolveRouteClass', () => {
   it('classifies routes with no security requirement as public', () => {
     expect(resolveRouteClass('/health', undefined)).toBe('public')
     expect(resolveRouteClass('/health', { security: [] })).toBe('public')
+  })
+})
+
+describe('authedRateLimitKey', () => {
+  it('counts a signed-in request against its account, not its IP', () => {
+    const office = '203.0.113.7'
+    const a = authedRateLimitKey(request(office, `Bearer ${tokenFor('acc-a')}`), SECRET)
+    const b = authedRateLimitKey(request(office, `Bearer ${tokenFor('acc-b')}`), SECRET)
+    expect(a).toBe('account:acc-a')
+    expect(b).toBe('account:acc-b')
+  })
+
+  it('keeps one account on one budget across addresses', () => {
+    const token = `Bearer ${tokenFor('acc-a')}`
+    expect(authedRateLimitKey(request('203.0.113.7', token), SECRET)).toBe(
+      authedRateLimitKey(request('198.51.100.2', token), SECRET)
+    )
+  })
+
+  it('falls back to the IP for a missing, forged or expired token', () => {
+    const ip = '203.0.113.7'
+    expect(authedRateLimitKey(request(ip), SECRET)).toBe(ip)
+    expect(authedRateLimitKey(request(ip, `Bearer ${tokenFor('acc-a', 'other-secret')}`), SECRET)).toBe(ip)
+    expect(authedRateLimitKey(request(ip, `Bearer ${tokenFor('acc-a', SECRET, Date.now() - 1_000)}`), SECRET)).toBe(ip)
+    expect(authedRateLimitKey(request(ip, 'Basic abc'), SECRET)).toBe(ip)
   })
 })

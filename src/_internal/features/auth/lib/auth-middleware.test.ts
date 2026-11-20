@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   reported: [] as unknown[][],
   studio: { publicKeys: {} as Record<string, string>, audience: 'shop:prod' },
 }))
-vi.mock('@/app', () => ({ logger: { debug: vi.fn() } }))
+vi.mock('@/app', () => ({ logger: { debug: vi.fn(), warn: vi.fn() } }))
 vi.mock('@/config', () => ({
   config: {
     auth: { staffAccountIds: [] },
@@ -50,7 +50,8 @@ vi.mock('@internal/features/access', () => ({
 }))
 vi.mock('@internal/features/access/lib/validate-operations', () => ({ validateAccessOperations: vi.fn() }))
 
-import { authMiddleware } from './auth-middleware'
+import { config } from '@/config'
+import { authMiddleware, sessionRoles } from './auth-middleware'
 
 const openapi = {
   openapi: '3.0.0',
@@ -199,5 +200,34 @@ describe('authMiddleware Studio tokens (RFC 0124 §6.2)', () => {
     const { next, req } = await runWith(studioToken({}, 'HS256'), 'GET', '/people')
     expect(next).toHaveBeenCalledWith()
     expect((req.user as { acc: string }).acc).toBe('acc-1')
+  })
+})
+
+describe('sessionRoles staff guard (RFC 0149 §7)', () => {
+  type Auth = { staffAccountIds: string[]; staffGuard?: (s: { acc: string; email: string }) => Promise<boolean> }
+  const auth = () => (config as unknown as { auth: Auth }).auth
+  beforeEach(() => Object.assign(auth(), { staffAccountIds: ['acc-1'], staffGuard: undefined }))
+
+  it('gives staff to an account on the list when there is no guard, as before', async () => {
+    expect(await sessionRoles(['member'], 'acc-1', 'a@x.com')).toEqual(['member', 'staff'])
+    expect(await sessionRoles([], 'acc-2', 'b@x.com')).toEqual([])
+  })
+  it('asks the guard with the account and email, and gives staff only when it agrees', async () => {
+    const guard = vi.fn(async () => true)
+    auth().staffGuard = guard
+    expect(await sessionRoles([], 'acc-1', 'a@x.com')).toEqual(['staff'])
+    expect(guard).toHaveBeenCalledWith({ acc: 'acc-1', email: 'a@x.com' })
+    auth().staffGuard = async () => false
+    expect(await sessionRoles([], 'acc-1', 'a@x.com')).toEqual([])
+  })
+  it('withholds staff when the guard fails, and never asks it for an account off the list', async () => {
+    auth().staffGuard = async () => {
+      throw new Error('cognito down')
+    }
+    expect(await sessionRoles(['member'], 'acc-1', 'a@x.com')).toEqual(['member'])
+    const guard = vi.fn(async () => true)
+    auth().staffGuard = guard
+    await sessionRoles([], 'acc-2', 'b@x.com')
+    expect(guard).not.toHaveBeenCalled()
   })
 })

@@ -90,6 +90,12 @@ export type ConfigBase = {
      */
     staffAccountIds: string[]
     /**
+     * Whether an account on `staffAccountIds` holds `staff` on this request. Unset, the list alone
+     * decides. An app sets it in code (never from env) to ask for more, such as a second sign-in
+     * factor; a hook that answers false or throws withholds the role.
+     */
+    staffGuard?: (session: { acc: string; email: string }) => Promise<boolean>
+    /**
      * Whether people may create their own accounts (RFC 0121): `invite` unless the owner chose open
      * sign-up. The iOS app's sign-in screen shows "Create account" only when `open` (RFC 0135 §5.1).
      * Env `AUTH_SIGN_UP_MODE` or SSM `auth-sign-up-mode`.
@@ -312,7 +318,8 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
         .filter(Boolean),
       rateLimits: {
         // RFC 0062 §5 — per-route-class limits: auth routes tight (brute-force surface),
-        // public moderate, authed generous (a signed-in user is already accountable).
+        // public moderate, authed generous (a signed-in user is already accountable, and is
+        // counted per account rather than per IP — `authedRateLimitKey`).
         auth: { windowMs: 15 * 60_000, max: 20 },
         public: { windowMs: 15 * 60_000, max: 300 },
         authed: { windowMs: 15 * 60_000, max: 1000 },

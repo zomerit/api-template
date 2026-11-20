@@ -72,7 +72,7 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
       logger.debug(`Invalid or expired token, url: ${req.url}`)
       return res.status(401).json({ error: 'Invalid or expired token' })
     }
-    req.user = { ...session, roles: sessionRoles(session.roles, session.acc) }
+    req.user = { ...session, roles: await sessionRoles(session.roles, session.acc, session.email) }
 
     // 5. Role-based check
     if (!hasRequiredRole(req.user.roles, operation['x-roles'])) {
@@ -121,9 +121,27 @@ function interpolate(template: string, params: Record<string, unknown>): string 
 /**
  * The token's own roles plus `staff` for an account on `config.auth.staffAccountIds`. Decided per
  * request rather than baked into the token, so taking someone off the list takes effect at once.
+ * `config.auth.staffGuard`, when set, must also agree; one that answers false or fails withholds
+ * the role, and the person carries on as an ordinary account.
  */
-export function sessionRoles(tokenRoles: string[] | undefined, accountId: string | undefined): string[] {
+export async function sessionRoles(
+  tokenRoles: string[] | undefined,
+  accountId: string | undefined,
+  email = ''
+): Promise<string[]> {
   const roles = new Set(tokenRoles ?? [])
-  if (accountId && (config.auth?.staffAccountIds ?? []).includes(accountId)) roles.add('staff')
+  if (accountId && (config.auth?.staffAccountIds ?? []).includes(accountId) && (await staffAllowed(accountId, email)))
+    roles.add('staff')
   return [...roles]
+}
+
+async function staffAllowed(acc: string, email: string): Promise<boolean> {
+  const guard = config.auth?.staffGuard
+  if (!guard) return true
+  try {
+    return await guard({ acc, email })
+  } catch (error) {
+    logger.warn(`Staff role withheld: the staff check failed (${String(error)})`)
+    return false
+  }
 }
