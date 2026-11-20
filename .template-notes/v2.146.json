@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "v2.146",
+  "released": "2026-11-20",
+  "impact": "visible",
+  "title": "Smarter rate limits and list pages",
+  "summary": "Signed-in users now each get their own request allowance instead of sharing one with their whole office, and list endpoints have a consistent, safe paging and sorting contract.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Users in a shared office no longer exhaust each other's request allowance"
+    },
+    {
+      "kind": "feature",
+      "text": "List screens now page and sort data consistently, with a 200-row safety cap"
+    },
+    {
+      "kind": "improvement",
+      "text": "Staff role can now require a custom check, such as a second sign-in factor"
+    },
+    {
+      "kind": "improvement",
+      "text": "User list works correctly whether accounts store a created or created_at date"
+    }
+  ],
+  "breaking": []
+}
