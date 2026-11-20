@@ -51,6 +51,31 @@ return new HttpResponse(HttpStatus.NOT_FOUND, 'Task not found') // ✅
 return { status: HttpStatus.NOT_FOUND, message: 'Task not found' } // ❌
 ```
 
+## List endpoints
+
+A list that can grow past a few hundred rows is paged on the server, the same way everywhere, so the web's `DataTable` and `Select` can ask for one page:
+
+```yaml
+# request: the shared parameters, plus the feature's own filters
+parameters:
+  - $ref: '#/components/parameters/ListLimit' # default 50, 1–200
+  - $ref: '#/components/parameters/ListOffset' # default 0
+  - $ref: '#/components/parameters/ListSort' # "createdAt" or "-createdAt"
+# response
+InvoiceList:
+  type: object
+  required: [items, total]
+  properties:
+    items: { type: array, items: { $ref: '#/components/schemas/InvoiceDto' } }
+    total: { type: integer } # rows matching the filters, before limit/offset
+```
+
+- **Read the three with `parseListQuery(req, { sortable, defaultSort })`** from `_internal/utils`. It returns `{ limit, offset, orderBy }`; a sort field not in `sortable`, or a limit outside the bounds, answers **400** by itself. Turn `orderBy` into drizzle with `listOrderBy(list.orderBy, table)`. Never accept a column name from the request unchecked.
+- **`items` and `total` come from the same `where`**, filters and `allowedIds` included, so the count never shows rows the person can't open.
+- A sort on a column that isn't unique gets `id` as the tie-breaker (`parseListQuery` adds it), so pages never overlap or skip a row.
+- No `limit` above 200. An export of every row is a background job that writes a file with `saveFile`, never a bigger page.
+- The contract test asserts order and `total` for a filtered, sorted page, and the 400 for an unknown sort field.
+
 ## Regular expressions on untrusted input
 
 Node runs every request on one thread, so a regex that backtracks on a crafted request body blocks the whole api, not just that request. A regex that runs on anything from outside the code — a request body, query string, header, uploaded file or webhook payload — must match in linear time: no two quantified parts may be able to match the same characters. Cap the length first where the format has one (an email is at most 254 characters).
@@ -399,8 +424,9 @@ and any matching deny wins.**
   admin is; never seed an admin by hand or hard-code an email.
 - The session's `roles` is a convenience copy for the web. Decisions read the database, so removing a
   role takes effect within seconds, without signing out.
-- An app that needs its own admin screen mounts `AccessEditor` (see web conventions) fed by the
-  plugin's admin api (`/access/*`); do not build a second role table.
+- People and roles are managed in the Studio (Explorer → Users), so an app has no admin screen of its
+  own unless the user asks for one in words; then it mounts `AccessEditor` (see web conventions) fed by
+  the plugin's admin api (`/access/*`). Never build a second role table.
 - Tests: guard a route with `x-access`, then assert 401 without a session, 403 for a plain user and
   200 for `admin`; sign in as a role with `POST /api/auth/test` and `roleKey`.
 - **A public route** (`security: []`, for a web app's `/public/` pages) resolves a share token from
