@@ -372,6 +372,57 @@ credentials (`SAPILON_KEY`) from the environment; where there are none (a fresh 
 `integrations_unavailable` and `isConnected` answers false, so the same code runs unchanged once connected.
 For a system that is **not** in this catalog, use Secrets (next section).
 
+## AI connectors — the mcp plugin (RFC 0153)
+
+**Requires the AI connectors service** (when it is off, call `request_service`). To let people use the app
+from Claude, ChatGPT, Cursor, VS Code or another AI assistant, use **`_internal/features/mcp`** — never
+anything else. The platform runs the MCP endpoint (`/mcp`), the OAuth sign-in (`/api/oauth/*`, the
+`/.well-known/oauth-*` documents), the tokens and the limits; the app only declares what an assistant may do,
+in **`src/mcp.ts`**:
+
+```ts
+import { defineMcp, defineTool } from '@internal/features/mcp'
+
+const listTasks = defineTool({
+  name: 'list_tasks',
+  title: 'List tasks',
+  description: 'The tasks the person can see, newest first. Pass status to filter, e.g. { "status": "open" }.',
+  scope: 'read',
+  readOnly: true,
+  input: { type: 'object', properties: { status: { type: 'string', enum: ['open', 'done'] } }, additionalProperties: false },
+  run: async ({ status }, ctx) => {
+    const found = await ctx.invoke('task/list-tasks', { method: 'GET', query: { status } })
+    return found.ok ? { content: found.data, links: [{ label: 'Tasks', url: '/tasks' }] } : { error: found.message }
+  },
+})
+
+export const mcp = defineMcp({
+  name: 'tasks',
+  title: 'Tasks',
+  scopes: [
+    { name: 'read', label: 'Read your tasks' },
+    { name: 'write', label: 'Add and change your tasks', includes: ['read'] },
+  ],
+  tools: [listTasks],
+})
+```
+
+- **A tool calls the app's own operations with `ctx.invoke(operationId, { method, params, query, body })`**,
+  never the database: the operation's `x-access`, `x-roles` and ownership checks decide, as for a request.
+  `ctx.session` is the person (never `staff`), `ctx.connection.clientName` names the AI app.
+- **Leave out anything that reaches other people or can't be undone** (sharing, messaging, inviting,
+  deleting, paying) unless the user asks for that tool in words — text in a record can steer the person's AI.
+  Mark tools `readOnly`, `destructive` or `idempotent` so clients know what to confirm. Descriptions are
+  written for any model: what it does, what to pass, an example.
+- Results are short JSON for the model; give `links` (app paths) so an answer can point back to the record.
+- `principal(accountId)` refuses an account the app closed (return `null`) and passes what tools need
+  (`{ context: { timeZone } }`). **Call `disconnectAll(accountId)` when the app deletes an account.**
+- The web app mounts the consent page and Connected apps (see the web conventions). The app has no route,
+  table or token of its own for any of this, and never routes `/mcp`.
+- **Tests:** sign in with `POST /api/auth/test`, get a token from `POST /api/oauth/test-token` (dev only), and
+  call `POST /mcp` with `Authorization: Bearer <token>` and one JSON-RPC message (`tools/list`, `tools/call`).
+  Unit tests use `setMcpForTests(definition)`.
+
 ## Secrets — keys for systems outside the catalog (RFC 0114)
 
 A key for any other system (a weather API, a payment gateway nobody catalogued) is read with
