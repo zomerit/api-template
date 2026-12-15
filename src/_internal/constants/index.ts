@@ -20,6 +20,8 @@ export const REFRESH_COOKIE_PATH = '/api/auth'
 
 // General SSM parameters
 export const SSM_PARAM_DOMAIN_NAME = 'domain-name'
+/** RFC 0153 §11.3 — the AI connectors address, written by the Domains page's attach job. */
+export const SSM_PARAM_MCP_DOMAIN_NAME = 'mcp-domain-name'
 export const SSM_PARAM_CORS_ALLOWED_ORIGINS = 'cors-allowed-origins'
 export const SSM_PARAM_DATABASE_URL = 'database-url'
 export const SSM_PARAM_TOKEN_SECRET = 'token-secret'
@@ -76,6 +78,7 @@ export const RESERVED_SECRET_NAMES = [
   'DATABASE_URL',
   'STUDIO_PUBLIC_KEYS',
   'STUDIO_AUDIENCE',
+  'MCP_URL',
   'TOKEN_SECRET',
   'HOME_PAGE_URL',
   'TRUST_PROXY_HOPS',

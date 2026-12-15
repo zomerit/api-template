@@ -1,10 +1,10 @@
 import { logger } from '@/app'
 import { config } from '@/config'
-import { canAccount, isAccessEnabled } from '@internal/features/access'
 import { validateAccessOperations } from '@internal/features/access/lib/validate-operations'
 import { isServiceOn, serviceName } from '@internal/features/services'
 import { reportServiceOff } from '@internal/app/monitor-reporter'
 import { createOperationMatcher, type OperationMatch } from '@internal/utils/openapi-matchers'
+import { accessRefusal as refusalFor, hasRequiredRole } from './operation-guards'
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import { OpenAPI } from 'openapi-types'
 import { verifySessionToken } from './session-token'
@@ -98,24 +98,9 @@ function studioPrincipal(token: string, operation: OperationMatch['operation']) 
   return verifyStudioToken(token, config.studio?.publicKeys ?? {}, config.studio?.audience ?? '')
 }
 
-/** True when the operation names no `x-roles`, or the caller has one of them. */
-function hasRequiredRole(roles: string[] | undefined, required: string[] | undefined): boolean {
-  if (!required?.length) return true
-  return Boolean(roles?.some((role) => required.includes(role)))
-}
-
 /** The action and resource an `x-access` operation refuses this account, or null when allowed. */
-async function accessRefusal(found: OperationMatch, accountId: string | undefined) {
-  const required = found.operation['x-access']
-  if (!required) return null
-  const resource = interpolate(required.resource, found.pathParams)
-  const allowed = isAccessEnabled() && (await canAccount(accountId, required.action, resource))
-  return allowed ? null : { action: required.action, resource }
-}
-
-/** Fills `{param}` placeholders from the matched path params; a missing one stays visibly unfilled and so matches nothing. */
-function interpolate(template: string, params: Record<string, unknown>): string {
-  return template.replace(/\{([^{}]+)\}/g, (_, name: string) => (name in params ? String(params[name]) : `{${name}}`))
+function accessRefusal(found: OperationMatch, accountId: string | undefined) {
+  return refusalFor(found.operation, found.pathParams, accountId)
 }
 
 /**

@@ -8,6 +8,7 @@ import * as notificationsSchema from '../features/notifications/schema'
 import * as emailSchema from '../features/email/schema'
 import * as jobsSchema from '../features/jobs/schema'
 import * as searchSchema from '../features/search/schema'
+import * as mcpSchema from '../features/mcp/schema'
 import { logger } from './logger'
 
 // The app's tables plus the platform track's (`_internal/db/schema.ts`), which the app's schema
@@ -22,6 +23,7 @@ const schema = {
   ...emailSchema,
   ...jobsSchema,
   ...searchSchema,
+  ...mcpSchema,
 }
 
 export type Db = NodePgDatabase<typeof schema>

@@ -13,6 +13,7 @@ import {
   SSM_PARAM_DB_PORT,
   SSM_PARAM_DB_USER,
   SSM_PARAM_DOMAIN_NAME,
+  SSM_PARAM_MCP_DOMAIN_NAME,
   SSM_PARAM_FILES_ALLOWED_CONTENT_TYPES,
   SSM_PARAM_FILES_BUCKET,
   SSM_PARAM_FILES_MAX_SIZE_MB,
@@ -66,6 +67,12 @@ export type ConfigBase = {
   projectName: string
   homePageUrl: string
   corsAllowedOrigins: string
+  /**
+   * RFC 0153 §11.1 — AI connectors. `url` is the server's one MCP address (env `MCP_URL`, then the
+   * SSM `mcp-domain-name` the Domains page writes, then `/mcp` on the server's address); `issuer` is
+   * its origin. `allowLocalDocuments` lets a local checkout fetch a client document from localhost.
+   */
+  mcp: { url: string; issuer: string; allowLocalDocuments: boolean }
   apiTextBodySizeLimit: string
   authTokenSecret: string
   auth: {
@@ -135,6 +142,7 @@ export type ConfigBase = {
       auth: { windowMs: number; max: number }
       public: { windowMs: number; max: number }
       authed: { windowMs: number; max: number }
+      oauth: { windowMs: number; max: number }
     }
   }
 
@@ -218,6 +226,7 @@ type EnvVars = {
   SAPILON_API_URL?: string
   STUDIO_PUBLIC_KEYS?: string
   STUDIO_AUDIENCE?: string
+  MCP_URL?: string
 } & NodeJS.ProcessEnv
 
 export type BaseConfigContext = {
@@ -241,6 +250,7 @@ const envVarsSchema = Joi.object()
     REFRESH_TTL_SECONDS: Joi.number().integer().min(0),
     ADMIN_ACCOUNT_IDS: Joi.string().allow(''),
     HAS_SSM_PARAMS: Joi.boolean().required(),
+    MCP_URL: Joi.string().uri({ scheme: ['http', 'https'] }),
   })
   .unknown()
 
@@ -272,6 +282,12 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
     // Backward compatible with the legacy SSM param `home-page-url`.
     homePageUrl: envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ssmParams['home-page-url'],
     corsAllowedOrigins: ssmParams[SSM_PARAM_CORS_ALLOWED_ORIGINS],
+    mcp: mcpConfig(
+      envVars.MCP_URL,
+      ssmParams[SSM_PARAM_MCP_DOMAIN_NAME],
+      envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ssmParams['home-page-url'],
+      env
+    ),
     apiTextBodySizeLimit: '1mb',
     authTokenSecret: envVars.TOKEN_SECRET || ssmParams[SSM_PARAM_TOKEN_SECRET],
     auth: {
@@ -323,6 +339,8 @@ export async function initBaseConfig(): Promise<BaseConfigContext> {
         auth: { windowMs: 15 * 60_000, max: 20 },
         public: { windowMs: 15 * 60_000, max: 300 },
         authed: { windowMs: 15 * 60_000, max: 1000 },
+        // RFC 0153 — AI clients sign in and refresh for many people from a few addresses.
+        oauth: { windowMs: 15 * 60_000, max: 3000 },
       },
     },
 
@@ -422,4 +440,28 @@ function firstDefined(...values: (string | number | undefined)[]): number {
     if (Number.isInteger(n) && n >= 0) return n
   }
   return 0
+}
+
+/** RFC 0153 §11.1 — the server's MCP address and issuer. Exported for tests. */
+export function mcpConfig(
+  envUrl: string | undefined,
+  mcpDomainName: string | undefined,
+  homePageUrl: string | undefined,
+  env: string
+): ConfigBase['mcp'] {
+  const fromHome = () => {
+    try {
+      return homePageUrl ? `${new URL(homePageUrl).origin}/mcp` : ''
+    } catch {
+      return ''
+    }
+  }
+  const url = envUrl || (mcpDomainName ? `https://${mcpDomainName}/mcp` : fromHome())
+  let issuer = ''
+  try {
+    issuer = url ? new URL(url).origin : ''
+  } catch {
+    issuer = ''
+  }
+  return { url, issuer, allowLocalDocuments: env === 'dev' || env === 'test' }
 }

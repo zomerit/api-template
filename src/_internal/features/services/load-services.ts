@@ -7,11 +7,30 @@ import { ServiceOffError, ServicesConfigError } from './errors'
 // `api/src/services.json` — the services this app uses (RFC 0127). Sapilon is its only writer.
 // Absent file → legacy mode: Files and Notifications count as on, AI is on when configured.
 
-export type ServiceKey = 'files' | 'notifications' | 'email' | 'ai' | 'jobs' | 'live' | 'search'
+export type ServiceKey = 'files' | 'notifications' | 'email' | 'ai' | 'jobs' | 'live' | 'search' | 'mcp'
 /** Catalog order — a service after the ones it requires (search needs ai and jobs). */
-export const SERVICE_KEYS: readonly ServiceKey[] = ['files', 'notifications', 'email', 'ai', 'jobs', 'live', 'search']
+export const SERVICE_KEYS: readonly ServiceKey[] = [
+  'files',
+  'notifications',
+  'email',
+  'ai',
+  'jobs',
+  'live',
+  'search',
+  'mcp',
+]
 
 declare const __SERVICES_JSON__: string
+declare const __MCP_DECLARED__: boolean
+
+/** Whether the app has `src/mcp.ts`: baked by tsup on a server, read from disk under tsx. */
+function mcpDeclared(): boolean {
+  try {
+    return __MCP_DECLARED__
+  } catch {
+    return existsSync(resolve('src/mcp.ts'))
+  }
+}
 
 /**
  * `src/services.json` as tsup baked it into the bundle (`''` when the app had none). `undefined`
@@ -84,6 +103,8 @@ export function isServiceOn(key: ServiceKey): boolean {
   if (services) return services.includes(key)
   if (key === 'files' || key === 'notifications') return true
   if (key === 'ai') return ai.isConfigured()
+  // RFC 0153 §17 — a legacy app (Sapilon's own api) serves AI connectors once it declares tools.
+  if (key === 'mcp') return mcpDeclared()
   return false
 }
 

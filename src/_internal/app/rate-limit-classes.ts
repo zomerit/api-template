@@ -6,7 +6,7 @@ import { verifySessionToken } from '@internal/features/auth/lib/session-token'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { OpenAPI } from 'openapi-types'
 
-export type RouteClass = 'auth' | 'public' | 'authed'
+export type RouteClass = 'auth' | 'public' | 'authed' | 'oauth'
 
 // Matched on the served path, which carries the `/api` prefix codegen adds to every spec path
 // (`/api/auth/callback`); the bare form is accepted too.
@@ -15,6 +15,12 @@ const AUTH_PATH = /^(\/api)?\/auth(\/|$)/
 // The auth routes that take nothing guessable: the sign-in redirect's two ends, the sign-in methods,
 // logout and the cookie refresh. One sign-in round trip makes four or five of these, so at the auth
 // limit a person who logged out and back in a few times was refused (429) at the login page.
+// RFC 0153 §11.4 — AI connectors. `/mcp` and the discovery documents count per account in Postgres
+// (and AI clients call from a few shared addresses), so the per-address limiter stays out of them.
+const MCP_PATH = /^\/(?:mcp|\.well-known\/oauth-[a-z-]+(?:\/mcp)?)\/?$/
+// The OAuth endpoints: one shared address may sign in and refresh for many people.
+const OAUTH_PATH = /^(\/api)?\/oauth\//
+
 const NO_SECRET_AUTH_PATH = /^(\/api)?\/auth\/(authorize-url|callback|methods|logout|refresh)\/?$/
 
 // Same graduated behaviour the single global limiter had before RFC 0062 §5 split it by
@@ -30,6 +36,7 @@ const DEV_LIMIT_MULTIPLIER = 100
  * classic brute-force target.
  */
 export function resolveRouteClass(apiPath: string, operation: ApiOperation | undefined): RouteClass {
+  if (OAUTH_PATH.test(apiPath)) return 'oauth'
   if (NO_SECRET_AUTH_PATH.test(apiPath)) return 'public'
   if (AUTH_PATH.test(apiPath)) return 'auth'
   const requiresAuth = (operation?.security ?? []).some((s) => s.bearerAuth)
@@ -69,6 +76,10 @@ export function rateLimitByRouteClass(openapi: OpenAPI.Document): RequestHandler
       ...config.security.rateLimits.public,
       max: config.security.rateLimits.public.max * multiplier,
     }),
+    oauth: rateLimit({
+      ...config.security.rateLimits.oauth,
+      max: config.security.rateLimits.oauth.max * multiplier,
+    }),
     authed: rateLimit({
       ...config.security.rateLimits.authed,
       max: config.security.rateLimits.authed.max * multiplier,
@@ -77,6 +88,7 @@ export function rateLimitByRouteClass(openapi: OpenAPI.Document): RequestHandler
   }
 
   return (req: Request, res: Response, next: NextFunction) => {
+    if (MCP_PATH.test(req.path)) return next()
     const found = findOperation(req.method, req.path)
     const routeClass = resolveRouteClass(req.path, found?.operation)
     limiters[routeClass](req, res, next)

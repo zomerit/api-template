@@ -153,6 +153,13 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
     app.use(rateLimitByRouteClass(openapi))
   }
 
+  // RFC 0153 — AI connectors: `/mcp` and the OAuth discovery documents answer their own CORS (any
+  // client for the documents, allowed origins only for `/mcp`), so they go ahead of the app's.
+  if (isServiceOn('mcp')) {
+    const { registerMcpRoutes } = await import('@internal/features/mcp/routes')
+    registerMcpRoutes(app)
+  }
+
   // ───────────────────────────────────────────────
   // 4️⃣ CORS — apply early, before any route or auth
   // ───────────────────────────────────────────────

@@ -16,7 +16,8 @@ function commitHash(): string {
 /**
  * App files the platform imports when the project has them, and does without otherwise:
  * `src/features/jobs` (the old `job/*` seam), `src/jobs.ts` (Background jobs, RFC 0133),
- * `src/live.ts` (Live updates, RFC 0134) and `src/search.ts` (AI search, RFC 0136). A project
+ * `src/live.ts` (Live updates, RFC 0134), `src/search.ts` (AI search, RFC 0136) and `src/mcp.ts`
+ * (AI connectors, RFC 0153). A project
  * without one gets an empty stand-in, so its bundle still builds.
  */
 const OPTIONAL_APP_MODULES: { specifier: string; present: () => boolean; stub: string }[] = [
@@ -28,6 +29,7 @@ const OPTIONAL_APP_MODULES: { specifier: string; present: () => boolean; stub: s
   { specifier: '@/jobs', present: () => existsSync('src/jobs.ts'), stub: 'export const jobs = []\n' },
   { specifier: '@/live', present: () => existsSync('src/live.ts'), stub: 'export const channels = []\n' },
   { specifier: '@/search', present: () => existsSync('src/search.ts'), stub: 'export const collections = []\n' },
+  { specifier: '@/mcp', present: () => existsSync('src/mcp.ts'), stub: 'export const mcp = null\n' },
 ]
 
 function optionalAppModules(): NonNullable<Options['esbuildPlugins']> {
@@ -77,6 +79,8 @@ export default defineConfig({
     __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
     __COMMIT_HASH__: JSON.stringify(commitHash()),
     // The access model (RFC 0112) reads this, not the file: the deployed server has `dist/`, not `src/`.
+    // RFC 0153 §17 — whether the app declares AI connectors' tools; legacy mode reads it (no `src/` on a server).
+    __MCP_DECLARED__: JSON.stringify(existsSync('src/mcp.ts')),
     __ACCESS_JSON__: JSON.stringify(existsSync('src/access.json') ? readFileSync('src/access.json', 'utf8') : ''),
     // The services this app uses (RFC 0127), baked for the same reason. '' = legacy mode.
     __SERVICES_JSON__: JSON.stringify(existsSync('src/services.json') ? readFileSync('src/services.json', 'utf8') : ''),

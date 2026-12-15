@@ -8,6 +8,7 @@ const NAMES: Record<ServiceKey, string> = {
   jobs: 'Background jobs',
   live: 'Live updates',
   search: 'AI search',
+  mcp: 'AI connectors',
 }
 
 export const serviceName = (key: ServiceKey): string => NAMES[key]

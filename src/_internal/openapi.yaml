@@ -2388,6 +2388,340 @@ paths:
       tags:
         - Access
 
+  # RFC 0153 — AI connectors (`_internal/features/mcp`): the OAuth 2.1 authorization server. `/mcp`
+  # and the `/.well-known/oauth-*` documents are root routes outside this contract (`mcp/routes.ts`).
+  # Parameters are declared loosely and checked in the handlers, so every refusal keeps OAuth's own
+  # shape and, where the rules allow, goes back to the client's redirect URI.
+  /oauth/authorize:
+    get:
+      operationId: mcp/oauth-authorize
+      x-service: mcp
+      summary: Start an authorization (RFC 6749 §4.1.1) — redirects to the app's consent page
+      security: []
+      parameters:
+        - { name: response_type, in: query, schema: { type: string, maxLength: 50 } }
+        - { name: client_id, in: query, schema: { type: string, maxLength: 500 } }
+        - { name: redirect_uri, in: query, schema: { type: string, maxLength: 2000 } }
+        - { name: code_challenge, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: code_challenge_method, in: query, schema: { type: string, maxLength: 20 } }
+        - { name: scope, in: query, schema: { type: string, maxLength: 1000 } }
+        - { name: state, in: query, schema: { type: string, maxLength: 1000 } }
+        - { name: resource, in: query, schema: { type: string, maxLength: 1000 } }
+      responses:
+        '302':
+          description: To the consent page, or back to the client with an error.
+        '400':
+          description: An unknown client or a redirect URI it doesn't list — never redirected.
+      tags:
+        - AI connectors
+
+  /oauth/requests/{id}:
+    get:
+      operationId: mcp/get-oauth-request
+      x-service: mcp
+      summary: What the consent page shows about a waiting authorization
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthConsentRequest'
+        '404':
+          description: No such request.
+      tags:
+        - AI connectors
+
+  /oauth/requests/{id}/approve:
+    post:
+      operationId: mcp/approve-oauth-request
+      x-service: mcp
+      summary: Allow a client — answers where to send the browser, with the code
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scopes]
+              properties:
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthRedirect'
+        '404':
+          description: No such request.
+        '409':
+          description: The request expired or was already decided.
+      tags:
+        - AI connectors
+
+  /oauth/requests/{id}/deny:
+    post:
+      operationId: mcp/deny-oauth-request
+      x-service: mcp
+      summary: Cancel — answers where to send the browser, with access_denied
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthRedirect'
+        '404':
+          description: No such request.
+        '409':
+          description: The request expired or was already decided.
+      tags:
+        - AI connectors
+
+  /oauth/token:
+    post:
+      operationId: mcp/oauth-token
+      x-service: mcp
+      summary: The token endpoint (authorization_code, refresh_token)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, additionalProperties: true }
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Tokens (RFC 6749 §5.1).
+        '400':
+          description: An OAuth error (RFC 6749 §5.2).
+      tags:
+        - AI connectors
+
+  /oauth/register:
+    post:
+      operationId: mcp/oauth-register
+      x-service: mcp
+      summary: Dynamic client registration (RFC 7591), public clients only
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: The registered client.
+        '400':
+          description: invalid_redirect_uri or invalid_client_metadata.
+        '429':
+          description: Too many registrations from this address.
+      tags:
+        - AI connectors
+
+  /oauth/revoke:
+    post:
+      operationId: mcp/oauth-revoke
+      x-service: mcp
+      summary: Token revocation (RFC 7009); always 200
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, additionalProperties: true }
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Revoked, or nothing to revoke.
+      tags:
+        - AI connectors
+
+  /oauth/server:
+    get:
+      operationId: mcp/get-oauth-server
+      x-service: mcp
+      summary: What the Connected apps panel shows about this server
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServerInfo'
+      tags:
+        - AI connectors
+
+  /oauth/connections:
+    get:
+      operationId: mcp/list-oauth-connections
+      x-service: mcp
+      summary: The caller's connected apps and personal tokens
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/McpConnectionDto'
+      tags:
+        - AI connectors
+
+  /oauth/connections/{id}:
+    delete:
+      operationId: mcp/delete-oauth-connection
+      x-service: mcp
+      summary: End one of the caller's connections, or revoke a personal token
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204':
+          description: Ended.
+        '404':
+          description: The caller has no such connection.
+      tags:
+        - AI connectors
+
+  /oauth/personal-tokens:
+    post:
+      operationId: mcp/create-personal-token
+      x-service: mcp
+      summary: Make a personal token — the answer is the only time it is shown
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { type: string, maxLength: 40 }
+                expiresInDays: { type: integer, minimum: 1, maximum: 365 }
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, connection]
+                properties:
+                  token: { type: string }
+                  connection: { $ref: '#/components/schemas/McpConnectionDto' }
+        '400':
+          description: An unknown scope.
+      tags:
+        - AI connectors
+
+  /oauth/test-token:
+    post:
+      operationId: mcp/create-oauth-test-token
+      x-service: mcp
+      summary: A token for the caller's tests (NODE_ENV=dev only; 404 elsewhere)
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scopes:
+                  type: array
+                  items: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: { type: string }
+        '404':
+          description: Not a development server.
+      tags:
+        - AI connectors
+
+  /_mcp/studio:
+    get:
+      operationId: mcp/get-mcp-studio
+      x-service: mcp
+      x-studio: true
+      summary: The Studio's summary of AI connectors on this server
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mcpUrl, issuer, declared, tools, scopes, connections]
+                properties:
+                  mcpUrl: { type: string }
+                  issuer: { type: string }
+                  declared: { type: boolean }
+                  tools:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, title, scope]
+                      properties:
+                        name: { type: string }
+                        title: { type: string }
+                        scope: { type: string }
+                  scopes:
+                    type: array
+                    items: { $ref: '#/components/schemas/McpScopeDto' }
+                  connections:
+                    type: object
+                    required: [people, live, usedLast7Days]
+                    properties:
+                      people: { type: integer }
+                      live: { type: integer }
+                      usedLast7Days: { type: integer }
+        '403':
+          description: Not a Studio token.
+      tags:
+        - AI connectors
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2430,6 +2764,76 @@ components:
         maxLength: 64
         pattern: '^-?[A-Za-z][A-Za-z0-9_]*$'
   schemas:
+    # RFC 0153 — AI connectors.
+    McpScopeDto:
+      type: object
+      required: [name, label]
+      properties:
+        name: { type: string }
+        label: { type: string }
+    OAuthRedirect:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl: { type: string }
+    OAuthConsentRequest:
+      type: object
+      required: [id, appTitle, client, redirect, scopes, expiresAt, decided, expired]
+      properties:
+        id: { type: string }
+        appTitle: { type: string }
+        consentNote: { type: string, nullable: true }
+        client:
+          type: object
+          required: [name, source]
+          properties:
+            name: { type: string }
+            source: { type: string, enum: [document, registered] }
+            documentHost: { type: string, nullable: true }
+        redirect:
+          type: object
+          required: [host, local]
+          properties:
+            host: { type: string }
+            local: { type: boolean }
+        scopes:
+          type: array
+          items: { $ref: '#/components/schemas/McpScopeDto' }
+        expiresAt: { type: string, format: date-time }
+        decided: { type: boolean }
+        expired: { type: boolean }
+    McpServerInfo:
+      type: object
+      required: [mcpUrl, appTitle, scopes, tools]
+      properties:
+        mcpUrl: { type: string }
+        appTitle: { type: string }
+        scopes:
+          type: array
+          items: { $ref: '#/components/schemas/McpScopeDto' }
+        tools:
+          type: array
+          items:
+            type: object
+            required: [name, title, scope]
+            properties:
+              name: { type: string }
+              title: { type: string }
+              scope: { type: string }
+    McpConnectionDto:
+      type: object
+      required: [id, kind, name, scopes, createdAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [oauth, personal] }
+        name: { type: string }
+        clientHost: { type: string, nullable: true }
+        scopes:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+        expiresAt: { type: string, format: date-time, nullable: true }
     JobSummaryDto:
       type: object
       required: [name, internal, paused]

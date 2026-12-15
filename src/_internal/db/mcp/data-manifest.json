@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "tables": {
+    "oauth_clients": {
+      "class": "system"
+    },
+    "oauth_requests": {
+      "class": "system"
+    },
+    "oauth_grants": {
+      "class": "system",
+      "sensitive": ["principal"]
+    },
+    "oauth_codes": {
+      "class": "system",
+      "parent": "oauth_grants"
+    },
+    "oauth_tokens": {
+      "class": "system",
+      "sensitive": ["principal"]
+    },
+    "mcp_rate_counts": {
+      "class": "system"
+    }
+  }
+}

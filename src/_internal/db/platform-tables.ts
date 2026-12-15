@@ -20,5 +20,11 @@ export const PLATFORM_TABLES = [
   'job_schedules', // jobs
   'search_documents', // search
   'search_chunks', // search
+  'oauth_clients', // mcp
+  'oauth_requests', // mcp
+  'oauth_grants', // mcp
+  'oauth_codes', // mcp
+  'oauth_tokens', // mcp
+  'mcp_rate_counts', // mcp
   'sapilon_migrations',
 ] as const
