@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "v2.147",
+  "released": "2026-12-15",
+  "impact": "visible",
+  "title": "AI Assistant Integration Support",
+  "summary": "Apps built on this template can now be connected to AI assistants like Claude, ChatGPT, and Cursor, letting users interact with their app data through those tools.",
+  "highlights": [
+    {
+      "kind": "feature",
+      "text": "Users can now access your app through AI assistants like Claude and ChatGPT"
+    },
+    {
+      "kind": "fix",
+      "text": "Security vulnerability in a background networking library has been patched"
+    }
+  ],
+  "breaking": []
+}
