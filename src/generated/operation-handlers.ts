@@ -65,6 +65,19 @@ import restore_access_person from '../_internal/features/access/restore-access-p
 import create_access_invitation from '../_internal/features/access/create-access-invitation'
 import resend_access_invitation from '../_internal/features/access/resend-access-invitation'
 import revoke_access_invitation from '../_internal/features/access/revoke-access-invitation'
+import oauth_authorize from '../_internal/features/mcp/oauth-authorize'
+import get_oauth_request from '../_internal/features/mcp/get-oauth-request'
+import approve_oauth_request from '../_internal/features/mcp/approve-oauth-request'
+import deny_oauth_request from '../_internal/features/mcp/deny-oauth-request'
+import oauth_token from '../_internal/features/mcp/oauth-token'
+import oauth_register from '../_internal/features/mcp/oauth-register'
+import oauth_revoke from '../_internal/features/mcp/oauth-revoke'
+import get_oauth_server from '../_internal/features/mcp/get-oauth-server'
+import list_oauth_connections from '../_internal/features/mcp/list-oauth-connections'
+import delete_oauth_connection from '../_internal/features/mcp/delete-oauth-connection'
+import create_personal_token from '../_internal/features/mcp/create-personal-token'
+import create_oauth_test_token from '../_internal/features/mcp/create-oauth-test-token'
+import get_mcp_studio from '../_internal/features/mcp/get-mcp-studio'
 import create_file_upload from '../features/files/create-file-upload'
 import complete_file_upload from '../features/files/complete-file-upload'
 import get_file_urls from '../features/files/get-file-urls'
@@ -132,6 +145,19 @@ export const handlers = {
   'access/create-access-invitation': create_access_invitation,
   'access/resend-access-invitation': resend_access_invitation,
   'access/revoke-access-invitation': revoke_access_invitation,
+  'mcp/oauth-authorize': oauth_authorize,
+  'mcp/get-oauth-request': get_oauth_request,
+  'mcp/approve-oauth-request': approve_oauth_request,
+  'mcp/deny-oauth-request': deny_oauth_request,
+  'mcp/oauth-token': oauth_token,
+  'mcp/oauth-register': oauth_register,
+  'mcp/oauth-revoke': oauth_revoke,
+  'mcp/get-oauth-server': get_oauth_server,
+  'mcp/list-oauth-connections': list_oauth_connections,
+  'mcp/delete-oauth-connection': delete_oauth_connection,
+  'mcp/create-personal-token': create_personal_token,
+  'mcp/create-oauth-test-token': create_oauth_test_token,
+  'mcp/get-mcp-studio': get_mcp_studio,
   'files/create-file-upload': create_file_upload,
   'files/complete-file-upload': complete_file_upload,
   'files/get-file-urls': get_file_urls,

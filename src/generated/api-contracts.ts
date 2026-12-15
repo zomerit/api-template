@@ -13,6 +13,62 @@ export type AccountUpdateArgs = {
   photoFileId?: string | null
 }
 
+export type McpScopeDto = {
+  name: string
+  label: string
+}
+
+export type OAuthRedirect = {
+  redirectUrl: string
+}
+
+export type OAuthConsentRequest = {
+  id: string
+  appTitle: string
+  consentNote?: string | null
+  client: {
+    name: string
+    source: 'document' | 'registered'
+    documentHost?: string | null
+  }
+  redirect: {
+    host: string
+    local: boolean
+  }
+  scopes: {
+    name: string
+    label: string
+  }[]
+  expiresAt: string
+  decided: boolean
+  expired: boolean
+}
+
+export type McpServerInfo = {
+  mcpUrl: string
+  appTitle: string
+  scopes: {
+    name: string
+    label: string
+  }[]
+  tools: {
+    name: string
+    title: string
+    scope: string
+  }[]
+}
+
+export type McpConnectionDto = {
+  id: string
+  kind: 'oauth' | 'personal'
+  name: string
+  clientHost?: string | null
+  scopes: string[]
+  createdAt: string
+  lastUsedAt?: string | null
+  expiresAt?: string | null
+}
+
 export type JobSummaryDto = {
   name: string
   internal: boolean
@@ -1105,6 +1161,155 @@ export type RevokeAccessInvitationRequest = HttpRequest & {
 
 export type RevokeAccessInvitationDto = unknown
 export type RevokeAccessInvitationResponse = RevokeAccessInvitationDto | HttpResponse
+
+export type OauthAuthorizeRequest = HttpRequest & {
+  params: {
+    response_type?: string
+    client_id?: string
+    redirect_uri?: string
+    code_challenge?: string
+    code_challenge_method?: string
+    scope?: string
+    state?: string
+    resource?: string
+  }
+  body: never
+}
+
+export type OauthAuthorizeDto = unknown
+export type OauthAuthorizeResponse = OauthAuthorizeDto | HttpResponse
+
+export type GetOauthRequestRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: never
+}
+
+export type GetOauthRequestDto = OAuthConsentRequest
+export type GetOauthRequestResponse = GetOauthRequestDto | HttpResponse
+
+export type ApproveOauthRequestRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: {
+    scopes: string[]
+  }
+}
+
+export type ApproveOauthRequestDto = OAuthRedirect
+export type ApproveOauthRequestResponse = ApproveOauthRequestDto | HttpResponse
+
+export type DenyOauthRequestRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type DenyOauthRequestDto = OAuthRedirect
+export type DenyOauthRequestResponse = DenyOauthRequestDto | HttpResponse
+
+export type OauthTokenRequest = HttpRequest & {
+  params: never
+  body: unknown
+}
+
+export type OauthTokenDto = unknown
+export type OauthTokenResponse = OauthTokenDto | HttpResponse
+
+export type OauthRegisterRequest = HttpRequest & {
+  params: never
+  body: unknown
+}
+
+export type OauthRegisterDto = unknown
+export type OauthRegisterResponse = OauthRegisterDto | HttpResponse
+
+export type OauthRevokeRequest = HttpRequest & {
+  params: never
+  body: unknown
+}
+
+export type OauthRevokeDto = unknown
+export type OauthRevokeResponse = OauthRevokeDto | HttpResponse
+
+export type GetOauthServerRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetOauthServerDto = McpServerInfo
+export type GetOauthServerResponse = GetOauthServerDto | HttpResponse
+
+export type ListOauthConnectionsRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type ListOauthConnectionsDto = McpConnectionDto
+export type ListOauthConnectionsResponse = ListOauthConnectionsDto[] | HttpResponse
+
+export type DeleteOauthConnectionRequest = HttpRequest & {
+  params: {
+    id: string
+  }
+  body: unknown
+}
+
+export type DeleteOauthConnectionDto = unknown
+export type DeleteOauthConnectionResponse = DeleteOauthConnectionDto | HttpResponse
+
+export type CreatePersonalTokenRequest = HttpRequest & {
+  params: never
+  body: {
+    name: string
+    scopes: string[]
+    expiresInDays?: number
+  }
+}
+
+export type CreatePersonalTokenDto = {
+  token: string
+  connection: McpConnectionDto
+}
+export type CreatePersonalTokenResponse = CreatePersonalTokenDto | HttpResponse
+
+export type CreateOauthTestTokenRequest = HttpRequest & {
+  params: never
+  body: {
+    scopes?: string[]
+  }
+}
+
+export type CreateOauthTestTokenDto = {
+  token: string
+}
+export type CreateOauthTestTokenResponse = CreateOauthTestTokenDto | HttpResponse
+
+export type GetMcpStudioRequest = HttpRequest & {
+  params: never
+  body: never
+}
+
+export type GetMcpStudioDto = {
+  mcpUrl: string
+  issuer: string
+  declared: boolean
+  tools: {
+    name: string
+    title: string
+    scope: string
+  }[]
+  scopes: McpScopeDto[]
+  connections: {
+    people: number
+    live: number
+    usedLast7Days: number
+  }
+}
+export type GetMcpStudioResponse = GetMcpStudioDto | HttpResponse
 
 export type CreateFileUploadRequest = HttpRequest & {
   params: never
