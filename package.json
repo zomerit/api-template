@@ -2,6 +2,8 @@
   "name": "@template/api",
   "private": true,
   "version": "1.0.0",
+  "description": "Express 5 + TypeScript + Drizzle backend template, bootstrapped into a project and kept in sync with upgrade.sh.",
+  "license": "MIT",
   "scripts": {
     "dev": "nodemon",
     "release": "npm version patch",

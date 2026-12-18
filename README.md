@@ -1,11 +1,11 @@
 # api-template
 
-Generic Express 5 + TypeScript + Prisma backend boilerplate.
+Generic Express 5 + TypeScript + Drizzle backend boilerplate.
 
 ## Stack
 
 - **Express 5** + TypeScript
-- **Prisma 7** + PostgreSQL — UUID v7 primary keys (`@default(uuid(7))`)
+- **Drizzle ORM** + PostgreSQL — UUID v7 primary keys (``uuid().default(sql`gen_uuid_v7()`)``)
 - **OIDC authentication** via `openid-client`
 - **OpenAPI contract-first** — types auto-generated into `src/generated/`
 - **WebSocket** activity stream
@@ -16,7 +16,7 @@ Generic Express 5 + TypeScript + Prisma backend boilerplate.
 Clone this repo once and keep it as a local template source:
 
 ```bash
-git clone git@github.com:farhadjalali/api-template.git ~/templates/api-template
+git clone https://github.com/zomerit/api-template.git ~/templates/api-template
 ```
 
 Then bootstrap your project's `api/` folder:
@@ -49,16 +49,28 @@ After bootstrapping, update these files for your project:
 
 | File | What to change |
 |---|---|
-| `package.json` | `name` field |
+| `package.json` | `name` and `description` fields |
 | `.env` | `DATABASE_URL`, `PROJECT_NAME` |
-| `prisma/schema.prisma` | add your models |
-| `prisma/migrations/` | add your migration SQL |
+| `src/db/schema.ts` | add your models |
+| `db/` | generated migrations — via `npm run db:generate`, never by hand |
 | `src/features/` | add your feature handlers |
 | `src/generated/` | regenerate via `npm run api:generate` after editing `openapi.yaml` |
 
 ## Feature conventions
 
-- UUID v7 for all PKs: `@id @default(uuid(7)) @db.Uuid`
+- UUID v7 for all PKs: ``id: uuid().default(sql`gen_uuid_v7()`).primaryKey().notNull()``
 - Return errors with `new HttpResponse(HttpStatus.NOT_FOUND, 'message')` — never plain objects
 - One file per handler in `src/features/<name>/`, barrel-exported from `src/features/<name>/index.ts`
-- Hand-write migrations in `prisma/migrations/<timestamp>_<slug>/migration.sql`
+- Generate migrations with `npm run db:generate`; it writes `db/NNNN_<name>.sql` plus its
+  journal and snapshot under `db/meta/`. Never edit `db/meta/` by hand.
+
+## Contributing
+
+Bug reports and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for how
+these templates are built and merged downstream, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+for how we treat each other, and [SECURITY.md](SECURITY.md) for reporting a vulnerability
+privately.
+
+## License
+
+[MIT](LICENSE) — use it for anything, including commercially. No warranty.

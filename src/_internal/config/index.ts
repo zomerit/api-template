@@ -193,7 +193,10 @@ export type ConfigBase = {
   sapilon: {
     isConfigured: boolean
     key: string
-    /** Origin of Sapilon's api; the gateways live under `/api/…` on it. Defaults to the app's address (RFC 0117). */
+    /**
+     * Origin of the hosted provider's api; the gateways live under `/api/…` on it.
+     * No default — set `SAPILON_API_URL` to turn the ai, integrations and search features on.
+     */
     apiUrl: string
   }
 
@@ -414,8 +417,8 @@ function parsePublicKeys(raw: string | undefined): Record<string, string> {
 function sapilonConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['sapilon'] {
   // `AI_SERVICE_KEY` (RFC 0049's name for the same key) stays readable for one release.
   const key = envVars.SAPILON_KEY || ssmParams[SSM_PARAM_SAPILON_KEY] || envVars.AI_SERVICE_KEY || ''
-  const apiUrl = trimTrailing(envVars.SAPILON_API_URL || 'https://web.sapilon.com', '/')
-  return { isConfigured: Boolean(key), key, apiUrl }
+  const apiUrl = trimTrailing(envVars.SAPILON_API_URL || '', '/')
+  return { isConfigured: Boolean(key && apiUrl), key, apiUrl }
 }
 
 function pushConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['push'] {
@@ -424,11 +427,14 @@ function pushConfig(envVars: EnvVars, ssmParams: Record<string, string>): Config
   // Push services (Apple's especially) refuse an http: or localhost subject.
   const homePageUrl: string = envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ''
   const siteUrl = homePageUrl.startsWith('https://') && !homePageUrl.includes('localhost') ? homePageUrl : ''
+  // Push services require a real contact. With none configured, push stays off rather than
+  // naming someone else's address as this deployment's contact.
+  const subject = envVars.VAPID_SUBJECT || siteUrl
   return {
-    isConfigured: Boolean(publicKey && privateKey),
+    isConfigured: Boolean(publicKey && privateKey && subject),
     publicKey,
     privateKey,
-    subject: envVars.VAPID_SUBJECT || siteUrl || 'mailto:no-reply@sapilon.com',
+    subject,
   }
 }
 

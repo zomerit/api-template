@@ -1,5 +1,4 @@
 import {
-  pgEnum,
   pgTable,
   timestamp,
   unique,

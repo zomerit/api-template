@@ -50,6 +50,11 @@ git -C "$TEMPLATE" diff --name-status "$OLD" "$NEW" | while IFS=$'\t' read -r st
     fi
   fi
   is_ignored "$f" && continue
+  # Repo-meta files belong to the template repo, not to the projects made from it:
+  # a project has its own licence, and the template's contributor docs do not apply to it.
+  case "$f" in
+    LICENSE|CONTRIBUTING.md|SECURITY.md|CODE_OF_CONDUCT.md) continue ;;
+  esac
 
   # _internal: always take the template's version wholesale (never merged)
   if [[ "$f" == src/_internal/* || "$f" == _internal/* ]]; then
