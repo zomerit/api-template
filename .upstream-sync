@@ -1,26 +1,20 @@
 # Upstream sync record
 #
-# Tracks the last Sapilon monorepo commit that was reviewed when updating
-# this template. On the next sync, only commits after `commit` need to be
-# examined for generic improvements worth back-porting.
+# Tracks the last commit of the private upstream app that was reviewed when
+# updating this template. On the next sync, only commits after `commit` need to
+# be examined for generic improvements worth back-porting.
 #
 # How to sync:
 #   1. Find new commits since the last sync:
 #        git -C /path/to/your-app log <commit>..HEAD --oneline -- api/src/_internal/
-#   2. For each changed file, decide: generic improvement (back-port) or sapilon-specific (skip).
+#   2. For each changed file, decide: generic improvement (back-port) or app-specific (skip).
 #   3. Apply the generic changes to this template.
 #   4. Update `commit` and `date` below, then commit + tag a new version.
 #
-# What is intentionally NOT synced (sapilon-specific):
-#   - src/config/index.ts        — ai/projectsPath/workspaceTemplateDir fields
-#   - src/constants/index.ts     — AI_API_KEY, PROJECTS_PATH, WORKSPACE_TEMPLATE_DIR params
-#   - openapi.yaml               — project, task, ai, aws, job endpoints
-#   - src/features/project/      — bootstrap, wizard, provisioning logic
-#   - src/features/ai/           — Claude integration
-#   - src/features/aws/          — infra automation
-#   - package.json scripts       — aws:login, setup:assets-bucket (sapilon-specific)
-#   - package.json deps          — @sapilon/forge, @sapilon/infra, openai, handlebars
-#   - tsconfig.json paths        — @forge, @infra aliases
+# What is intentionally NOT synced — anything belonging to the upstream app rather
+# than to the template: its hosted-provider config fields and the env parameters
+# behind them, its own api endpoints and the product features built on them, and
+# the private packages, scripts and tsconfig path aliases those features need.
 
 subdir = api/
 commit = 8d936692ddb40a90fb385158e9feedcd327b6fe4
