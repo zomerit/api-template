@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.148",
+  "released": "2026-12-20",
+  "impact": "visible",
+  "title": "New licence terms for the template",
+  "summary": "The template is now provided under the Apache License 2.0 together with a No-Repackaging Rider. You own the projects you build from it: there is no source-disclosure obligation, no limit on how you use or sell what you build, and no credit required in your app. That grant is permanent for the version you received.",
+  "highlights": [
+    {
+      "kind": "improvement",
+      "text": "You own your project outright, including closed-source and commercial products"
+    },
+    {
+      "kind": "improvement",
+      "text": "A NOTICE file now ships into your project; keeping it somewhere in your source tree is the only credit required"
+    },
+    {
+      "kind": "improvement",
+      "text": "The template itself may no longer be redistributed as a template, boilerplate or starter kit"
+    }
+  ],
+  "breaking": []
+}
