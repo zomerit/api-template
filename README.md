@@ -73,4 +73,18 @@ privately.
 
 ## License
 
-[MIT](LICENSE) — use it for anything, including commercially. No warranty.
+Source-available under the [Apache License 2.0 with a No-Repackaging Rider](LICENSE).
+
+**You own what you build.** Scaffold anything from this template, including
+commercial and closed-source products. You own your project, there is no
+source-disclosure obligation, no limit on how you use or sell it, and no
+attribution required in your app's UI. That grant is perpetual and irrevocable
+for the version you received.
+
+**The one restriction:** you may not redistribute this template itself —
+renamed, rebranded, restructured or ported — as a template, boilerplate,
+starter kit or project generator. See Section 3 of the Additional Terms in
+[LICENSE](LICENSE).
+
+Because of that restriction this is not OSI-approved open source, so please
+don't describe it as "Apache-2.0" without qualification. No warranty.
