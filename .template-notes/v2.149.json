@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "v2.149",
+  "released": "2026-12-21",
+  "impact": "internal",
+  "title": "Provider branding and API URL fix",
+  "summary": "Internal references updated from old provider name to Zomerit, and the platform API address is now reliably read from configuration rather than needing a manual environment variable.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Platform API address now loads automatically at publish, no manual setup needed"
+    }
+  ],
+  "breaking": []
+}
