@@ -166,7 +166,7 @@ Never key an app table on the Cognito `sub` claim — it changes across environm
 
 ## Services — which are on (RFC 0127)
 
-`api/src/services.json` lists the services this app uses (`{ "services": ["files"] }`). **Sapilon is its only
+`api/src/services.json` lists the services this app uses (`{ "services": ["files"] }`). **Zomerit is its only
 writer** — never edit it; any change you make to it is reverted. A project without the file is older than
 services: Files and Notifications stay on there and nothing can be turned on or off yet.
 
@@ -176,7 +176,7 @@ services: Files and Notifications stay on there and nothing can be turned on or 
 - **Before writing code that uses a service that is off, call `request_service({ service, reason })`** and wait.
   The user sees a card (what it is for, what it costs, how many tables it adds) and turns it on, or says
   "declined" — then build without it or say plainly what cannot be done. One service per call.
-- Turning a service on is one commit by Sapilon that adds it to `services.json`; its tables, routes and
+- Turning a service on is one commit by Zomerit that adds it to `services.json`; its tables, routes and
   provisioning follow from that commit. Turning it off keeps its data.
 
 ## Files — the File service plugin (RFC 0073)
@@ -279,7 +279,7 @@ schedule, or outside the request goes through **`_internal/features/jobs`** — 
 To call an AI model (Claude or OpenAI), use **`_internal/features/ai`** — never anything else:
 
 - **`ai.client().messages.create({ model, max_tokens, system?, messages, tools?, metadata })`** is the
-  Anthropic Messages API, sent through Sapilon's AI service under the project's budget and mode
+  Anthropic Messages API, sent through Zomerit's AI service under the project's budget and mode
   ceiling (Services page). `model` is a **mode** — `quick`, `standard` or `deep` — never a model id;
   a mode above the ceiling runs at the ceiling. Tune speed and cost with
   `output_config: { effort: 'low' | 'medium' | 'high' }` before changing mode.
@@ -351,7 +351,7 @@ Twilio, Shopify and the rest of the Integrations page — use **`_internal/featu
 - **`integrations.isConnected(key)`** before you rely on one; when it is false, tell the user to connect
   it on Services › Integrations instead of failing or asking for a key.
 - **`integrations.on(key, eventType, handler)`** receives the provider's events (a Slack mention, a Stripe
-  `invoice.paid`, a Telegram message); the route Sapilon calls is already mounted. Register handlers at
+  `invoice.paid`, a Telegram message); the route Zomerit calls is already mounted. Register handlers at
   startup, and make them idempotent — `event.id` is stable across retries.
 - A provider error is a normal return (`status >= 400`); a gateway failure throws `IntegrationError` with a
   `code` (`integration_not_connected`, `integration_expired`, `integration_request_not_allowed`,
@@ -389,7 +389,11 @@ const listTasks = defineTool({
   description: 'The tasks the person can see, newest first. Pass status to filter, e.g. { "status": "open" }.',
   scope: 'read',
   readOnly: true,
-  input: { type: 'object', properties: { status: { type: 'string', enum: ['open', 'done'] } }, additionalProperties: false },
+  input: {
+    type: 'object',
+    properties: { status: { type: 'string', enum: ['open', 'done'] } },
+    additionalProperties: false,
+  },
   run: async ({ status }, ctx) => {
     const found = await ctx.invoke('task/list-tasks', { method: 'GET', query: { status } })
     return found.ok ? { content: found.data, links: [{ label: 'Tasks', url: '/tasks' }] } : { error: found.message }
