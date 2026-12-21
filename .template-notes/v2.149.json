@@ -2,13 +2,17 @@
   "schema": 1,
   "version": "v2.149",
   "released": "2026-12-21",
-  "impact": "internal",
-  "title": "Provider branding and API URL fix",
-  "summary": "Internal references updated from old provider name to Zomerit, and the platform API address is now reliably read from configuration rather than needing a manual environment variable.",
+  "impact": "visible",
+  "title": "AI, search and integrations work again",
+  "summary": "Version 2.148 left published apps without the address they call for AI, AI search and integrations, so those three stopped working after a publish. This release restores them: the address now arrives with the key at publish, so no version has one built in. An app on 2.148 needs this update and one publish to get them back.",
   "highlights": [
     {
       "kind": "fix",
-      "text": "Platform API address now loads automatically at publish, no manual setup needed"
+      "text": "AI, AI search and integrations work again in published apps"
+    },
+    {
+      "kind": "improvement",
+      "text": "The provider address arrives at publish instead of being built into the app"
     }
   ],
   "breaking": []
