@@ -432,11 +432,15 @@ function pushConfig(envVars: EnvVars, ssmParams: Record<string, string>): Config
   // Push services (Apple's especially) refuse an http: or localhost subject.
   const homePageUrl: string = envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ''
   const siteUrl = homePageUrl.startsWith('https://') && !homePageUrl.includes('localhost') ? homePageUrl : ''
+  // Push services require a real contact. With none configured, push stays off rather than
+  // naming someone else's address as this deployment's contact (RFC 0155 task 6: the template names
+  // no provider, and this file is snapshotted into it).
+  const subject = envVars.VAPID_SUBJECT || siteUrl
   return {
-    isConfigured: Boolean(publicKey && privateKey),
+    isConfigured: Boolean(publicKey && privateKey && subject),
     publicKey,
     privateKey,
-    subject: envVars.VAPID_SUBJECT || siteUrl || 'mailto:no-reply@zomerit.com',
+    subject,
   }
 }
 
