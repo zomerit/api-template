@@ -19,7 +19,7 @@ export function setAiClientForTests(fake: Anthropic | undefined, fakeOpenAi?: Op
 function unavailable(): AiServiceError {
   return new AiServiceError(
     'ai_unavailable',
-    'This environment has no Sapilon key yet, so AI is not reachable here. Enable AI on the Services page, then publish or restart the Build Server.'
+    'This environment has no Zomerit key yet, so AI is not reachable here. Enable AI on the Services page, then publish or restart the Build Server.'
   )
 }
 

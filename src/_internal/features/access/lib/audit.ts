@@ -9,7 +9,7 @@ export type AuditActor = { type: 'account'; id: string } | { type: 'studio'; ema
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Writer = Db | Tx
 
-/** The caller of a request: a Sapilon Studio principal, else the signed-in account. */
+/** The caller of a request: a Zomerit Studio principal, else the signed-in account. */
 export function actorOf(req: { user?: { acc?: string } | null; studio?: { email: string } | null }): AuditActor {
   if (req.studio) return { type: 'studio', email: req.studio.email }
   return { type: 'account', id: req.user?.acc ?? 'unknown' }

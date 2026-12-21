@@ -5,7 +5,7 @@ import { logger } from './logger'
  * Server-side runtime error reporter (RFC 0060 §4.1 / EDD 0060 Task 6) — the api-side twin of
  * the web-template's `_internal/lib/monitor-reporter.ts`.
  *
- * Unhandled route errors post to Sapilon's monitor ingest, where they dedupe into an incident
+ * Unhandled route errors post to Zomerit's monitor ingest, where they dedupe into an incident
  * on the project owner's Operate page. Reporting happens **after** the response is written, so
  * it never sits in a request's critical path, and every failure of its own is swallowed.
  *
@@ -72,7 +72,7 @@ function throttled(key: string): boolean {
 
 /**
  * Report an unhandled route error. Silent when the service carries no ingest config — which
- * is every local run and every non-Sapilon deployment.
+ * is every local run and every non-Zomerit deployment.
  *
  * `routeOverride` is a route *pattern* the caller already resolved (the OpenAPI path, e.g.
  * `/api/tasks/{taskId}`) for requests Express never matched to a `req.route`.

@@ -92,7 +92,7 @@ export const accessInvitations = pgTable(
     email: text().notNull(),
     name: text(),
     roleKey: text('role_key'),
-    /** An account id, or `studio:<email>` for an invitation sent from Sapilon's Studio. */
+    /** An account id, or `studio:<email>` for an invitation sent from Zomerit's Studio. */
     invitedBy: text('invited_by').notNull(),
     invitedAt: timestamp('invited_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
     acceptedAt: timestamp('accepted_at', { mode: 'date', withTimezone: true }),
@@ -123,7 +123,7 @@ export const accessAudit = pgTable(
     at: timestamp({ mode: 'date', withTimezone: true }).defaultNow().notNull(),
     /** 'account' | 'studio' */
     actorType: text('actor_type').notNull(),
-    /** An account id, or the Sapilon account's email for a Studio actor. */
+    /** An account id, or the Zomerit account's email for a Studio actor. */
     actor: text().notNull(),
     action: text().notNull(),
     /** An account id or an invitation id. */

@@ -14,7 +14,7 @@ declare global {
 
     interface Request {
       operationMatch?: OperationMatch
-      /** RFC 0124 — the Studio principal of a verified Sapilon-signed token. */
+      /** RFC 0124 — the Studio principal of a verified Zomerit-signed token. */
       studio?: StudioPrincipal
     }
   }

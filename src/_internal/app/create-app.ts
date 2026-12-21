@@ -202,8 +202,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<express
 
   await options.registerApiRoutes?.(apiRouter)
 
-  // Integrations plugin (RFC 0111 §8): where Sapilon forwards verified provider events. Signed with
-  // the Sapilon key; answers 404 where the environment has none (Sapilon's own api, a bare checkout).
+  // Integrations plugin (RFC 0111 §8): where Zomerit forwards verified provider events. Signed with
+  // the Zomerit key; answers 404 where the environment has none (Zomerit's own api, a bare checkout).
   const { registerIntegrationEventsRoute } = await import('@internal/features/integrations/events')
   registerIntegrationEventsRoute(apiRouter)
 

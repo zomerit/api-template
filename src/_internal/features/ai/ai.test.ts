@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 describe('ai.client', () => {
-  it('points the SDK at the AI service with the Sapilon key', () => {
+  it('points the SDK at the AI service with the Zomerit key', () => {
     const client = ai.client()
     expect(client.baseURL).toBe('https://api.sapilon.test/api/ai')
     expect(client.apiKey).toBe(config.sapilon.key)
@@ -101,11 +101,16 @@ describe('ai.openai', () => {
 })
 
 describe('ai.speech', () => {
-  it('asks the service for a transcription URL with the Sapilon key', async () => {
+  it('asks the service for a transcription URL with the Zomerit key', async () => {
     const { setSpeechFetchForTests } = await import('.')
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ url: 'wss://x', expiresAt: 'later', sampleRate: 16000, region: 'eu-central-1' }), { status: 200 })
-    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ url: 'wss://x', expiresAt: 'later', sampleRate: 16000, region: 'eu-central-1' }),
+          { status: 200 }
+        )
+      )
     setSpeechFetchForTests(fetchMock as unknown as typeof fetch)
     try {
       expect((await ai.speech.transcribeUrl({ languageOptions: ['en-US'] })).url).toBe('wss://x')
@@ -120,9 +125,11 @@ describe('ai.speech', () => {
   it('throws the service’s refusal as AiServiceError', async () => {
     const { setSpeechFetchForTests } = await import('.')
     setSpeechFetchForTests(
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ error: 'budget_exhausted', message: 'Budget spent' }), { status: 402 })
-      ) as unknown as typeof fetch
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ error: 'budget_exhausted', message: 'Budget spent' }), { status: 402 })
+        ) as unknown as typeof fetch
     )
     try {
       await expect(ai.speech.synthesize('hi')).rejects.toMatchObject({ code: 'budget_exhausted' })

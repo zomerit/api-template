@@ -62,7 +62,7 @@ export const sesTransport: EmailTransport = async (message, cfg) => {
       if (name === 'SendingPausedException') {
         throw new EmailError(
           'sending_paused',
-          'Sending email is paused for this app. Sapilon support will be in touch.'
+          'Sending email is paused for this app. Zomerit support will be in touch.'
         )
       }
       if (name === 'MessageRejected' || name === 'BadRequestException') {

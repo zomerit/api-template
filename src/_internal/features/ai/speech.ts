@@ -9,7 +9,10 @@ export function setSpeechFetchForTests(impl: typeof fetch | undefined) {
 
 async function call<T>(path: string, body: Record<string, unknown>): Promise<T> {
   if (!config.sapilon.isConfigured) {
-    throw new AiServiceError('ai_unavailable', 'This environment has no Sapilon key yet, so speech is not reachable here.')
+    throw new AiServiceError(
+      'ai_unavailable',
+      'This environment has no Zomerit key yet, so speech is not reachable here.'
+    )
   }
   const res = await fetchImpl(`${config.sapilon.apiUrl}/api/ai/v1/speech/${path}`, {
     method: 'POST',
@@ -20,7 +23,11 @@ async function call<T>(path: string, body: Record<string, unknown>): Promise<T> 
   if (!res.ok || !json) {
     const retry = Number(res.headers.get('retry-after'))
     const code = (json?.error === 'invalid_request' ? 'invalid_request' : json?.error) as AiServiceErrorCode | undefined
-    throw new AiServiceError(code ?? 'upstream_error', json?.message ?? 'Speech failed', Number.isFinite(retry) && retry > 0 ? retry : undefined)
+    throw new AiServiceError(
+      code ?? 'upstream_error',
+      json?.message ?? 'Speech failed',
+      Number.isFinite(retry) && retry > 0 ? retry : undefined
+    )
   }
   return json
 }

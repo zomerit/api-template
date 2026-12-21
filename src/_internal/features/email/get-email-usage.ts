@@ -5,7 +5,7 @@ import { emailConfig } from './config'
 import { emailMessages } from './schema'
 import { studioOnly } from './studio'
 
-/** GET /_email/usage — today's count against the limit, and a pause if Sapilon set one (RFC 0132 §8). */
+/** GET /_email/usage — today's count against the limit, and a pause if Zomerit set one (RFC 0132 §8). */
 export default async (req: GetEmailUsageRequest): Promise<GetEmailUsageResponse> => {
   const denied = studioOnly(req)
   if (denied) return denied

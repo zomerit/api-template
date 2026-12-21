@@ -54,7 +54,7 @@ export function authMiddleware(openapi: OpenAPI.Document, jwtSecret: string): Re
     // sends the browser back through sign-in.
     const [, token] = header.split(' ')
 
-    // 3b. A Sapilon-signed Studio token (RFC 0124 §6.2) opens only `x-studio` operations. Anything
+    // 3b. A Zomerit-signed Studio token (RFC 0124 §6.2) opens only `x-studio` operations. Anything
     // else — wrong audience, expired, unknown key, an operation it may not reach — is a plain 401,
     // never a fall-through to the session path.
     if (isStudioToken(token)) {

@@ -37,9 +37,9 @@ integrations.on('slack', 'app_mention', async (event) => {
 })
 ```
 
-The route Sapilon calls (`/api/_internal/integration-events/:key`) is already mounted. Register handlers at
+The route Zomerit calls (`/api/_internal/integration-events/:key`) is already mounted. Register handlers at
 startup. Handlers must be idempotent (`event.id` is stable across retries). An event type with no handler
-is acknowledged and dropped. A handler that throws makes Sapilon retry.
+is acknowledged and dropped. A handler that throws makes Zomerit retry.
 
 ## Your users' own accounts
 

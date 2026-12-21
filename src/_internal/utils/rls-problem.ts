@@ -19,7 +19,7 @@ export function rlsProblem(tables: PolicyTable[], login: LoginRow, given: boolea
       'so no tenant-isolation test could pass or fail honestly here. No test failed, and nothing is wrong with the',
       "project's code.",
       given
-        ? 'This is Sapilon\'s to fix: send it as "Report a bug" from Help, which is never charged.'
+        ? 'This is Zomerit\'s to fix: send it as "Report a bug" from Help, which is never charged.'
         : "The role in api/.env bypasses row-level security. Use the project's own role.",
     ].join('\n')
   }

@@ -1,6 +1,6 @@
 /**
  * The AI service plugin — the only supported way for a generated app to call Claude. Calls go
- * through Sapilon's AI service, under the project's budget and mode ceiling (Services page).
+ * through Zomerit's AI service, under the project's budget and mode ceiling (Services page).
  * See README.md for when and how.
  *
  *   ai.isConfigured()                                      degrade gracefully

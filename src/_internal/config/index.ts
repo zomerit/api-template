@@ -21,6 +21,7 @@ import {
   SSM_PARAM_FILES_PUBLIC_BASE,
   SSM_PARAM_FILES_QUOTA_GB,
   SSM_PARAM_REFRESH_TTL_SECONDS,
+  SSM_PARAM_SAPILON_API_URL,
   SSM_PARAM_SAPILON_KEY,
   SSM_PARAM_SECRETS,
   SSM_PARAM_ADMIN_ACCOUNT_IDS,
@@ -187,20 +188,22 @@ export type ConfigBase = {
     subject: string
   }
 
-  // RFC 0111 §7.1 — the Sapilon key: how the app authenticates to Sapilon's gateways (integrations,
+  // RFC 0111 §7.1 — the Zomerit key: how the app authenticates to Zomerit's gateways (integrations,
   // AI). Env `SAPILON_KEY` (the Build Server), or SSM `sapilon-key` (written at publish). `isConfigured`
   // is false without it — `integrations.isConnected` then answers false instead of failing.
   sapilon: {
     isConfigured: boolean
     key: string
     /**
-     * Origin of the hosted provider's api; the gateways live under `/api/…` on it.
-     * No default — set `SAPILON_API_URL` to turn the ai, integrations and search features on.
+     * Origin of the hosted provider's api; the gateways live under `/api/…` on it. Env
+     * `SAPILON_API_URL` (the Build Server), or SSM `sapilon-api-url` (written at publish beside the
+     * key). **No default** — a template that named its provider would be wrong the day that provider
+     * moves, and wrong in every copy of a public template (RFC 0155 task 6).
      */
     apiUrl: string
   }
 
-  // RFC 0124 §6.2 — how this server recognises Sapilon's Studio. `publicKeys` is `{ [kid]: PEM }`
+  // RFC 0124 §6.2 — how this server recognises Zomerit's Studio. `publicKeys` is `{ [kid]: PEM }`
   // from env `STUDIO_PUBLIC_KEYS` or SSM `studio-public-keys` (publish writes it); empty means no
   // Studio token verifies. `audience` is `<project>:<env>` (env `STUDIO_AUDIENCE` overrides it, as a
   // Build Server's is set for it), the only audience a token for this server carries.
@@ -417,7 +420,9 @@ function parsePublicKeys(raw: string | undefined): Record<string, string> {
 function sapilonConfig(envVars: EnvVars, ssmParams: Record<string, string>): ConfigBase['sapilon'] {
   // `AI_SERVICE_KEY` (RFC 0049's name for the same key) stays readable for one release.
   const key = envVars.SAPILON_KEY || ssmParams[SSM_PARAM_SAPILON_KEY] || envVars.AI_SERVICE_KEY || ''
-  const apiUrl = trimTrailing(envVars.SAPILON_API_URL || '', '/')
+  // RFC 0155 task 6 — no compiled-in host: the key and the origin arrive together, so a server that
+  // has one without the other is misconfigured and reports itself unconfigured rather than guessing.
+  const apiUrl = trimTrailing(envVars.SAPILON_API_URL || ssmParams[SSM_PARAM_SAPILON_API_URL] || '', '/')
   return { isConfigured: Boolean(key && apiUrl), key, apiUrl }
 }
 
@@ -427,14 +432,11 @@ function pushConfig(envVars: EnvVars, ssmParams: Record<string, string>): Config
   // Push services (Apple's especially) refuse an http: or localhost subject.
   const homePageUrl: string = envVars.HOME_PAGE_URL || ssmParams[SSM_PARAM_DOMAIN_NAME] || ''
   const siteUrl = homePageUrl.startsWith('https://') && !homePageUrl.includes('localhost') ? homePageUrl : ''
-  // Push services require a real contact. With none configured, push stays off rather than
-  // naming someone else's address as this deployment's contact.
-  const subject = envVars.VAPID_SUBJECT || siteUrl
   return {
-    isConfigured: Boolean(publicKey && privateKey && subject),
+    isConfigured: Boolean(publicKey && privateKey),
     publicKey,
     privateKey,
-    subject,
+    subject: envVars.VAPID_SUBJECT || siteUrl || 'mailto:no-reply@zomerit.com',
   }
 }
 

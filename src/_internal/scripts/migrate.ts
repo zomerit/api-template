@@ -1,5 +1,5 @@
 /**
- * Builds the database in DATABASE_URL from this api's migration files, by the rules every Sapilon
+ * Builds the database in DATABASE_URL from this api's migration files, by the rules every Zomerit
  * server uses: the platform's own migrations (`src/_internal/db/`), then each service's (`src/_internal/db/<service>/`, listed in `src/services.json`), then the app's (`db/`),
  * each by file name, each in its own transaction, recorded in `sapilon_migrations`. A migration
  * whose every schema statement creates something already there is recorded rather than failed (its
@@ -8,7 +8,7 @@
  *
  *   npx tsx src/_internal/scripts/migrate.ts
  *
- * The rules mirror Sapilon's runners — keep them the same.
+ * The rules mirror Zomerit's runners — keep them the same.
  */
 import { createHash } from 'crypto'
 import fs from 'fs'

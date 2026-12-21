@@ -765,7 +765,7 @@ paths:
       tags:
         - Notifications
 
-  # RFC 0132 — the Email service's Studio routes (`_internal/features/email`). Only Sapilon's Studio
+  # RFC 0132 — the Email service's Studio routes (`_internal/features/email`). Only Zomerit's Studio
   # token opens them (the Sent mail aside); delivery events arrive on a raw route outside this spec.
   /_email/messages:
     get:
@@ -870,7 +870,7 @@ paths:
                     enum: [ses, capture]
                   paused:
                     type: string
-                    description: Why Sapilon paused this app's mail, when it did.
+                    description: Why Zomerit paused this app's mail, when it did.
         '403':
           description: Not a Studio token.
       tags:
@@ -899,7 +899,7 @@ paths:
       tags:
         - Email
 
-  # RFC 0133 — the Background jobs service's Studio routes (`_internal/features/jobs`). Only Sapilon's
+  # RFC 0133 — the Background jobs service's Studio routes (`_internal/features/jobs`). Only Zomerit's
   # Studio token opens them (the Jobs panel on the Services page).
   /_jobs:
     get:
@@ -1321,7 +1321,7 @@ paths:
 
   # RFC 0112 — the access model's admin API (`_internal/features/access`). Every operation is a
   # 404 where the app has no `src/access.json`; the guards are `requireAccess` in the handlers
-  # (not `x-access`: a spec using it without the file is a boot error, and Sapilon's api has none).
+  # (not `x-access`: a spec using it without the file is a boot error, and Zomerit's api has none).
   /access/me:
     get:
       operationId: access/get-my-access
@@ -1912,13 +1912,13 @@ paths:
         - Access
 
   # RFC 0124 — people, invitations, suspend and history. `x-studio: true` operations also open to a
-  # Sapilon-signed Studio token (`Users → People`); from an account they need `view` / `edit` on `access`.
+  # Zomerit-signed Studio token (`Users → People`); from an account they need `view` / `edit` on `access`.
   /access/studio:
     get:
       operationId: access/get-access-studio
       x-studio: true
       summary: The Studio handshake
-      description: Answers only a Sapilon Studio token — 403 for an account, 404 where the app has no access model.
+      description: Answers only a Zomerit Studio token — 403 for an account, 404 where the app has no access model.
       security:
         - bearerAuth: []
       responses:
@@ -2127,7 +2127,7 @@ paths:
                             - studio
                         actor:
                           type: string
-                          description: Who did it — a name or email, or the Sapilon account's email for a Studio actor.
+                          description: Who did it — a name or email, or the Zomerit account's email for a Studio actor.
                         action:
                           type: string
                         detail:

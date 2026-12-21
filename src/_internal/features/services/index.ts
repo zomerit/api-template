@@ -1,5 +1,5 @@
 /**
- * The services plugin (RFC 0127). `src/services.json` lists the services this app uses; Sapilon
+ * The services plugin (RFC 0127). `src/services.json` lists the services this app uses; Zomerit
  * is its only writer. Plugin code calls `requireService('files', 'saveFile')`, which throws
  * `ServiceOffError` while the service is off.
  */

@@ -9,7 +9,7 @@ import { Pool } from 'pg'
  * tests that need real SQL — `SKIP LOCKED`, unique keys, pgvector. Built from the service's own
  * migration files, in a schema of its own so it never touches the database's real tables, and
  * dropped afterwards. Needs `DATABASE_URL` (the api test run sets it); `gen_uuid_v7()` comes from
- * `public`, where every Sapilon database has it.
+ * `public`, where every Zomerit database has it.
  */
 export type ServiceTestDb = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the plugins' schemas vary

@@ -2,8 +2,8 @@ import { config } from '@/config'
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
 import type { Request, Response, Router } from 'express'
 
-// Inbound events: Sapilon verifies the provider's own signature, then forwards the event here
-// signed with the Sapilon key. This file checks that signature and runs the handlers the app
+// Inbound events: Zomerit verifies the provider's own signature, then forwards the event here
+// signed with the Zomerit key. This file checks that signature and runs the handlers the app
 // registered with `integrations.on`. The algorithm is the control plane's `event-signature.ts`.
 
 export type IntegrationEvent<T = unknown> = {
@@ -54,9 +54,9 @@ export function verifyEventSignature(
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
-/** `POST /api/_internal/integration-events/:key` — called by Sapilon, never by a browser. */
+/** `POST /api/_internal/integration-events/:key` — called by Zomerit, never by a browser. */
 export async function handleEvent(req: Request, res: Response): Promise<void> {
-  // Without a Sapilon key this environment can't be the target of an event (and the route may as well not exist).
+  // Without a Zomerit key this environment can't be the target of an event (and the route may as well not exist).
   if (!config.sapilon.isConfigured) return void res.status(404).end()
 
   const raw = (req as Request & { rawBody?: Buffer }).rawBody
@@ -69,7 +69,7 @@ export async function handleEvent(req: Request, res: Response): Promise<void> {
   const body = req.body as Partial<IntegrationEvent<unknown>> & { receivedAt?: string }
   const key = String(req.params.key)
   const list = handlers.get(`${key}:${body.type}`)
-  // An event type nobody here listens for is not an error: acknowledge it so Sapilon stops sending.
+  // An event type nobody here listens for is not an error: acknowledge it so Zomerit stops sending.
   if (!list?.length || !body.type) return void res.status(204).end()
 
   const event: IntegrationEvent = {
@@ -83,7 +83,7 @@ export async function handleEvent(req: Request, res: Response): Promise<void> {
     await Promise.all(list.map((h) => h(event)))
     res.status(204).end()
   } catch {
-    // A failing handler answers 500 so Sapilon retries; the error itself is the app's to log.
+    // A failing handler answers 500 so Zomerit retries; the error itself is the app's to log.
     res.status(500).end()
   }
 }

@@ -50,9 +50,15 @@ export const SSM_PARAM_FILES_ALLOWED_CONTENT_TYPES = 'files-allowed-content-type
 // by `setup-ssm-parameter-store` and never replaced: a new key strands every device's subscription.
 export const SSM_PARAM_VAPID_PUBLIC_KEY = 'vapid-public-key'
 export const SSM_PARAM_VAPID_PRIVATE_KEY = 'vapid-private-key'
-// RFC 0111 §7.1 — the Sapilon key the app calls Sapilon's gateways with (AI, integrations). Written at publish.
+// RFC 0111 §7.1 — the Zomerit key the app calls Zomerit's gateways with (AI, integrations). Written at publish.
 export const SSM_PARAM_SAPILON_KEY = 'sapilon-key'
-/** RFC 0124 §6.2 — Sapilon's Studio signing keys (public halves), JSON `{ [kid]: pem }`. */
+/**
+ * RFC 0155 task 6 — the origin of the hosted provider's api, written at publish beside the key. The
+ * template names no provider of its own, so without this parameter (and without `SAPILON_API_URL`)
+ * the ai, search and integrations features stay off rather than calling a host compiled in here.
+ */
+export const SSM_PARAM_SAPILON_API_URL = 'sapilon-api-url'
+/** RFC 0124 §6.2 — Zomerit's Studio signing keys (public halves), JSON `{ [kid]: pem }`. */
 export const SSM_PARAM_STUDIO_PUBLIC_KEYS = 'studio-public-keys'
 /** RFC 0124 §9 — the app's own Cognito pool, for the people operations' IAM and API calls. */
 export const SSM_PARAM_USER_POOL_ARN = 'user-pool-arn'

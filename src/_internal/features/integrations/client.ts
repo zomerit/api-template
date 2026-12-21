@@ -39,7 +39,7 @@ function gateway() {
   if (!config.sapilon.isConfigured) {
     throw new IntegrationError(
       'integrations_unavailable',
-      'This environment has no Sapilon key yet, so integrations are not reachable here. Publish the app, or start the Build Server, after connecting the integration.'
+      'This environment has no Zomerit key yet, so integrations are not reachable here. Publish the app, or start the Build Server, after connecting the integration.'
     )
   }
   return {
@@ -63,7 +63,7 @@ async function gatewayError(res: Response): Promise<IntegrationError> {
 }
 
 /**
- * Calls an external system through Sapilon, as the account connected on the Integrations page.
+ * Calls an external system through Zomerit, as the account connected on the Integrations page.
  * Throws `IntegrationError` for a gateway failure; a provider error (`status >= 400` without the
  * gateway's marker) is returned for the caller to read, because that is the provider's answer.
  */

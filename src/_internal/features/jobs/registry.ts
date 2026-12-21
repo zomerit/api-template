@@ -4,7 +4,7 @@ import { JobsError } from './errors'
 import { isServiceOn } from '../services'
 
 // The app's jobs come from `src/jobs.ts` (`export const jobs = [...]`); a plugin's own come through
-// `registerInternalJob`. A project without `src/jobs.ts` (Sapilon's own api, an older project) has
+// `registerInternalJob`. A project without `src/jobs.ts` (Zomerit's own api, an older project) has
 // none: the bundle stubs the import, and under tsx the missing module reads as an empty list.
 
 const internal = new Map<string, Job<unknown>>()

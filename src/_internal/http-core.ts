@@ -15,11 +15,11 @@ export type HttpRequest = {
   query: QueryParams
   headers: Record<string, string | string[] | undefined>
   user: UserSession
-  /** RFC 0124 — set instead of `user` when a Sapilon-signed Studio token opened an `x-studio` operation. */
+  /** RFC 0124 — set instead of `user` when a Zomerit-signed Studio token opened an `x-studio` operation. */
   studio?: StudioPrincipal
 }
 
-/** Sapilon's Studio, acting for one Sapilon account on one server (RFC 0124 §6.2). */
+/** Zomerit's Studio, acting for one Zomerit account on one server (RFC 0124 §6.2). */
 export type StudioPrincipal = { email: string; name: string; sub: string }
 
 export type UserSession = {

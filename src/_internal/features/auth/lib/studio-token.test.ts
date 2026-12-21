@@ -22,7 +22,7 @@ const claims = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-/** A token signed the way Sapilon's api signs one, with room to break each part. */
+/** A token signed the way Zomerit's api signs one, with room to break each part. */
 function token(
   over: Record<string, unknown> = {},
   header: object = { alg: 'EdDSA', typ: 'JWT', kid: 'k1' },

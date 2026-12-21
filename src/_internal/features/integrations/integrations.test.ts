@@ -40,7 +40,7 @@ afterEach(() => {
 })
 
 describe('request', () => {
-  it('posts the envelope to the gateway with the Sapilon key and returns the provider’s answer', async () => {
+  it('posts the envelope to the gateway with the Zomerit key and returns the provider’s answer', async () => {
     fetchMock.mockResolvedValue(
       json({ ok: true, ts: '1' }, { headers: { 'content-type': 'application/json', 'set-cookie': 'x=1' } })
     )
@@ -100,7 +100,7 @@ describe('request', () => {
     expect(Buffer.isBuffer((await request('dropbox', { method: 'POST', path: '/2/files/download' })).body)).toBe(true)
   })
 
-  it('says so, without a network call, when the environment has no Sapilon key', async () => {
+  it('says so, without a network call, when the environment has no Zomerit key', async () => {
     ;(config.sapilon as { isConfigured: boolean }).isConfigured = false
     await expect(request('slack', { method: 'GET', path: '/x' })).rejects.toBeInstanceOf(IntegrationError)
     expect(fetchMock).not.toHaveBeenCalled()
@@ -202,13 +202,13 @@ describe('events route', () => {
     on('slack', 'message', vi.fn())
     expect(await call()).toBe(204)
   })
-  it('500 when a handler throws, so Sapilon retries', async () => {
+  it('500 when a handler throws, so Zomerit retries', async () => {
     on('slack', 'app_mention', () => {
       throw new Error('boom')
     })
     expect(await call()).toBe(500)
   })
-  it('404 where the environment has no Sapilon key', async () => {
+  it('404 where the environment has no Zomerit key', async () => {
     ;(config.sapilon as { isConfigured: boolean }).isConfigured = false
     expect(await call()).toBe(404)
   })

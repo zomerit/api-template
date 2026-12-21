@@ -1,7 +1,7 @@
 // The platform migration track: tables the `_internal` plugins own and ship their own migrations
 // for. The SQL lives beside this file as `NNNN_<name>.sql` and is replaced wholesale on a platform
 // update, so it is never merged into, or numbered against, the app's own `db/` migrations.
-// Sapilon's runners apply it before the app's migrations and journal each file in
+// Zomerit's runners apply it before the app's migrations and journal each file in
 // `sapilon_migrations` as `platform/NNNN_<name>.sql`.
 //
 // Rules for a platform migration:

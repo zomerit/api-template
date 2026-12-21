@@ -1,6 +1,6 @@
 # AI
 
-Use this — and nothing else — to call Claude. Calls go through Sapilon's AI service, under the
+Use this — and nothing else — to call Claude. Calls go through Zomerit's AI service, under the
 budget and mode ceiling the owner set on the **Services** page; the app never holds a model key.
 
 ```ts
@@ -49,7 +49,7 @@ to the project's AI budget and fail with `AiServiceError` like the rest.
   reasoning. A mode above the project's ceiling runs at the ceiling. Tune speed and cost with
   `output_config: { effort: 'low' | 'medium' | 'high' }` before changing mode.
 - **Tools work; the app runs the loop.** Pass `tools`, and when `stop_reason` is `tool_use`, run the
-  tools yourself and call again with the `tool_result` blocks. Nothing runs on Sapilon's side.
+  tools yourself and call again with the `tool_result` blocks. Nothing runs on Zomerit's side.
 - **Not streamed.** `stream: true` is refused; a call returns the whole message.
 - **Failures throw `AiServiceError`** with a `code`:
   - `budget_exhausted` / `insufficient_balance` — AI is resting until the budget resets; say so and

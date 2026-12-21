@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Sapilon access declaration (RFC 0112)",
+  "title": "Zomerit access declaration (RFC 0112)",
   "type": "object",
   "additionalProperties": false,
   "properties": {

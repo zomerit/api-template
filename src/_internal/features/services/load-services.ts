@@ -4,7 +4,7 @@ import { ai } from '../ai'
 import { reportServiceOff } from '../../app/monitor-reporter'
 import { ServiceOffError, ServicesConfigError } from './errors'
 
-// `api/src/services.json` — the services this app uses (RFC 0127). Sapilon is its only writer.
+// `api/src/services.json` — the services this app uses (RFC 0127). Zomerit is its only writer.
 // Absent file → legacy mode: Files and Notifications count as on, AI is on when configured.
 
 export type ServiceKey = 'files' | 'notifications' | 'email' | 'ai' | 'jobs' | 'live' | 'search' | 'mcp'
@@ -103,7 +103,7 @@ export function isServiceOn(key: ServiceKey): boolean {
   if (services) return services.includes(key)
   if (key === 'files' || key === 'notifications') return true
   if (key === 'ai') return ai.isConfigured()
-  // RFC 0153 §17 — a legacy app (Sapilon's own api) serves AI connectors once it declares tools.
+  // RFC 0153 §17 — a legacy app (Zomerit's own api) serves AI connectors once it declares tools.
   if (key === 'mcp') return mcpDeclared()
   return false
 }

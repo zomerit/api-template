@@ -1,7 +1,7 @@
 import { config } from '@/config'
 import { AiServiceError, type AiServiceErrorCode } from '../ai/errors'
 
-// RFC 0136 §7 — vectors from Sapilon's AI gateway, under the project's AI budget. The app never
+// RFC 0136 §7 — vectors from Zomerit's AI gateway, under the project's AI budget. The app never
 // names a model; each answer says which made it, and the index stores that beside each vector.
 
 export type Embedded = { model: string; vectors: number[][] }
@@ -19,7 +19,7 @@ async function call(texts: string[], purpose: 'document' | 'query'): Promise<Emb
   if (!config.sapilon.isConfigured) {
     throw new AiServiceError(
       'ai_unavailable',
-      'This environment has no Sapilon key yet, so AI search is not reachable here.'
+      'This environment has no Zomerit key yet, so AI search is not reachable here.'
     )
   }
   const response = await fetch(`${config.sapilon.apiUrl}/api/ai/v1/embeddings`, {

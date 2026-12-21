@@ -29,7 +29,7 @@ export type EmailConfig = {
   dailyLimit: number
   logoUrl?: string
   eventsTopicArn?: string
-  /** Set by Sapilon's sending guard; the reason, for the Studio. */
+  /** Set by Zomerit's sending guard; the reason, for the Studio. */
   paused?: string
   region: string
   /** Live — the Studio masks recipients here. */
