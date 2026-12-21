@@ -1282,7 +1282,7 @@ export const openapi = {
                     },
                     paused: {
                       type: 'string',
-                      description: "Why Sapilon paused this app's mail, when it did.",
+                      description: "Why Zomerit paused this app's mail, when it did.",
                     },
                   },
                 },
@@ -3056,7 +3056,7 @@ export const openapi = {
         operationId: 'access/get-access-studio',
         'x-studio': true,
         summary: 'The Studio handshake',
-        description: 'Answers only a Sapilon Studio token — 403 for an account, 404 where the app has no access model.',
+        description: 'Answers only a Zomerit Studio token — 403 for an account, 404 where the app has no access model.',
         security: [
           {
             bearerAuth: [],
@@ -3361,7 +3361,7 @@ export const openapi = {
                           actor: {
                             type: 'string',
                             description:
-                              "Who did it — a name or email, or the Sapilon account's email for a Studio actor.",
+                              "Who did it — a name or email, or the Zomerit account's email for a Studio actor.",
                           },
                           action: {
                             type: 'string',

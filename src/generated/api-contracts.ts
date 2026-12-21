@@ -506,7 +506,7 @@ export type GetEmailUsageDto = {
   last24h: number
   dailyLimit: number
   transport: 'ses' | 'capture'
-  /** Why Sapilon paused this app's mail, when it did. */
+  /** Why Zomerit paused this app's mail, when it did. */
   paused?: string
 }
 export type GetEmailUsageResponse = GetEmailUsageDto | HttpResponse
@@ -1025,7 +1025,7 @@ export type GetAccessPersonDto = {
     id: string
     at: string
     actorType: 'account' | 'studio'
-    /** Who did it — a name or email, or the Sapilon account's email for a Studio actor. */
+    /** Who did it — a name or email, or the Zomerit account's email for a Studio actor. */
     actor: string
     action: string
     detail?: unknown | null
