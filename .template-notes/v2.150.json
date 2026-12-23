@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "v2.150",
+  "released": "2026-12-23",
+  "impact": "visible",
+  "title": "Security fix and AI connector improvements",
+  "summary": "A high-severity security vulnerability has been patched, and AI connectors can now show your app's icon, description, and website link inside AI tools like ChatGPT.",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "Updated axios, closing a high-severity security advisory"
+    },
+    {
+      "kind": "fix",
+      "text": "Updated axios, closing a high-severity security advisory"
+    },
+    {
+      "kind": "feature",
+      "text": "AI connectors can now display your app's icon, description, and website"
+    },
+    {
+      "kind": "improvement",
+      "text": "Popular AI clients like ChatGPT can now connect without being incorrectly rejected"
+    }
+  ],
+  "breaking": []
+}
