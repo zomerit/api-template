@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import express from 'express'
+import { middleware as OpenApiValidator } from 'express-openapi-validator'
+import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/app', () => ({ db: {}, logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } }))
@@ -10,9 +13,11 @@ vi.mock('@/config', () => ({
   },
 }))
 
+import { openapi } from '@/generated/openapi-spec'
 import { mcpConfig } from '@internal/config'
 import { defineMcp, defineTool, type McpDefinition } from './declare'
 import { McpConfigError } from './errors'
+import { serverInfoOf } from './lib/build-server'
 import { cacheSeconds, parseClientDocument } from './lib/clients'
 import { isLoopbackAddress, isPublicAddress } from './lib/ip-ranges'
 import {
@@ -62,6 +67,9 @@ describe('defineMcp', () => {
     ['a bad prefix', { ...base, tokenPrefix: 'Otopic1' }, /tokenPrefix/],
     ['a limit too high', { ...base, limits: { perMinute: 301 } }, /perMinute/],
     ['a bad origin', { ...base, allowedOrigins: ['https://x.test/path'] }, /origin/],
+    ['an icon with no src', { ...base, icons: [{ src: '  ' }] }, /icon needs a `src`/],
+    ['a bad icon size', { ...base, icons: [{ src: '/i.png', sizes: ['big'] }] }, /512x512/],
+    ['a website that is not a URL', { ...base, websiteUrl: 'otopic.com' }, /websiteUrl/],
     ['a non-object input', { ...base, tools: [{ ...tool('a', 'read'), input: { type: 'string' } }] }, /type "object"/],
   ])('refuses %s', (_, value, message) => {
     expect(() => defineMcp(value as McpDefinition)).toThrow(McpConfigError)
@@ -159,11 +167,55 @@ describe('secrets and PKCE', () => {
   })
 })
 
+describe('server identity', () => {
+  it('sends only name, title and version when nothing else is declared', () => {
+    expect(serverInfoOf(definition)).toEqual({ name: 'tasks', title: 'Tasks', version: '1.0.0' })
+  })
+
+  it('makes an icon and a website path absolute against the app', () => {
+    const branded = defineMcp({
+      ...definition,
+      version: '2.1.0',
+      description: 'Keeps tasks.',
+      websiteUrl: '/about',
+      icons: [{ src: '/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] }],
+    })
+    expect(serverInfoOf(branded)).toEqual({
+      name: 'tasks',
+      title: 'Tasks',
+      version: '2.1.0',
+      description: 'Keeps tasks.',
+      websiteUrl: 'https://web.example.com/about',
+      icons: [{ src: 'https://web.example.com/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] }],
+    })
+  })
+
+  it('leaves an absolute website and icon alone', () => {
+    const branded = defineMcp({
+      ...definition,
+      websiteUrl: 'https://otopic.test',
+      icons: [{ src: 'https://cdn.test/i.svg', mimeType: 'image/svg+xml', sizes: ['any'] }],
+    })
+    expect(serverInfoOf(branded)).toMatchObject({
+      websiteUrl: 'https://otopic.test',
+      icons: [{ src: 'https://cdn.test/i.svg', mimeType: 'image/svg+xml', sizes: ['any'] }],
+    })
+  })
+})
+
 describe('client documents', () => {
   const url = 'https://claude.ai/oauth/mcp-client.json'
   const doc = { client_id: url, client_name: '  Claude  ', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] }
   it('accepts a document that names itself', () => {
     expect(parseClientDocument(url, doc)).toMatchObject({ name: 'Claude', applicationType: 'web' })
+  })
+  it('accepts a client that prefers another method but also supports none', () => {
+    const chatgpt = {
+      ...doc,
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+    }
+    expect(parseClientDocument(url, chatgpt)).toMatchObject({ name: 'Claude' })
   })
   it.each([
     ['another client_id', { ...doc, client_id: 'https://evil.test/x.json' }, /different client_id/],
@@ -177,6 +229,40 @@ describe('client documents', () => {
     expect(cacheSeconds('public, max-age=10')).toBe(300)
     expect(cacheSeconds('max-age=3600')).toBe(3600)
     expect(cacheSeconds('max-age=999999')).toBe(86400)
+  })
+})
+
+describe('authorization parameters', () => {
+  // What the api's validator refuses never reaches the handler, so the client gets a bare 400 where
+  // OAuth has an error for its redirect URI. Checked on the generated spec, as `createApp` does.
+  const path = '/api/oauth/authorize'
+  const app = express()
+  app.use(
+    OpenApiValidator({
+      apiSpec: { ...openapi, paths: { [path]: openapi.paths?.[path] } } as never,
+      validateRequests: true,
+      validateResponses: false,
+      ignoreUndocumented: true,
+    })
+  )
+  app.get(path, (req, res) => void res.json(req.query))
+  app.use((error: Error & { status?: number }, _req: express.Request, res: express.Response, _next: unknown) => {
+    res.status(error.status ?? 500).json({ refused: error.message })
+  })
+
+  it.each([
+    ['response_type', 'code+id_token', 'code id_token'],
+    ['client_id', 'https://chatgpt.com/oauth/client.json', 'https://chatgpt.com/oauth/client.json'],
+    ['redirect_uri', 'http://localhost:51234/callback', 'http://localhost:51234/callback'],
+    ['scope', 'read+write', 'read write'],
+    ['state', 'a+b/c==', 'a b/c=='],
+    ['resource', 'https://mcp.example.com/mcp', 'https://mcp.example.com/mcp'],
+  ])('takes %s the way clients encode it', async (name, sent, value) => {
+    expect((await request(app).get(`${path}?${name}=${sent}`)).body).toEqual({ [name]: value })
+  })
+  it('ignores the parameters it does not know', async () => {
+    const res = await request(app).get(`${path}?client_id=x&ui_locales=nl&prompt=consent&login_hint=ana&nonce=n1`)
+    expect(res.body).toMatchObject({ client_id: 'x' })
   })
 })
 

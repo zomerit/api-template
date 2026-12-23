@@ -8,6 +8,7 @@ export {
   defineTool,
   type McpConnection,
   type McpDefinition,
+  type McpIcon,
   type McpScope,
   type ToolContext,
   type ToolDefinition,

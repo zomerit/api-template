@@ -66,12 +66,31 @@ export type ToolDefinition<I = any> = {
   run: (input: I, ctx: ToolContext) => Promise<ToolResult>
 }
 
+/** An icon a client may show for the app or a tool (SEP-973, specification 2025-11-25). */
+export type McpIcon = {
+  /**
+   * An absolute URL, a data URI, or a path made absolute against the app's address. Prefer a path: a
+   * 2026-07-28 client is sent the icons with every answer.
+   */
+  src: string
+  mimeType?: string
+  /** Each as `WIDTHxHEIGHT`, e.g. `512x512`, or `any` for one that scales. Omitted means any size. */
+  sizes?: string[]
+  theme?: 'light' | 'dark'
+}
+
 export type McpDefinition = {
   /** The server's name in `server/discover`: `otopic`. */
   name: string
   /** The app's name as people know it: `Otopic`. */
   title: string
   version?: string
+  /** One line about the app, for a client that lists it (SEP-973). */
+  description?: string
+  /** The app's page for people (SEP-973): an absolute URL, or a path on the app's address. */
+  websiteUrl?: string
+  /** Icons a client may show beside the app's name (SEP-973). */
+  icons?: McpIcon[]
   instructions?: string | ((ctx: { scopes: string[]; context: Record<string, unknown> }) => string)
   scopes: McpScope[]
   /** One sentence on the consent page about what a client can't do. */
@@ -94,6 +113,7 @@ export const MAX_LIMITS = { perMinute: 300, perDay: 20_000 }
 const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/
 const SCOPE_NAME = /^[a-z][a-z0-9_:-]{0,39}$/
 const TOKEN_PREFIX = /^[a-z]{2,8}$/
+const ICON_SIZE = /^(?:\d{1,5}x\d{1,5}|any)$/
 
 export function defineTool<I>(tool: ToolDefinition<I>): ToolDefinition<I> {
   return tool
@@ -133,6 +153,15 @@ export function defineMcp(definition: McpDefinition): McpDefinition {
     if (typeof tool.run !== 'function') fail(`tool "${tool.name}" needs a \`run\` function`)
   }
 
+  for (const icon of definition.icons ?? []) {
+    if (!icon.src?.trim()) fail('each icon needs a `src`')
+    for (const size of icon.sizes ?? []) {
+      if (!ICON_SIZE.test(size)) fail(`icon size "${size}" must look like 512x512, or be "any"`)
+    }
+  }
+  if (definition.websiteUrl !== undefined && !/^(https:\/\/|\/)/.test(definition.websiteUrl)) {
+    fail('`websiteUrl` must be an https URL or a path like /about')
+  }
   if (definition.tokenPrefix !== undefined && !TOKEN_PREFIX.test(definition.tokenPrefix)) {
     fail(`\`tokenPrefix\` must be 2–8 lowercase letters`)
   }

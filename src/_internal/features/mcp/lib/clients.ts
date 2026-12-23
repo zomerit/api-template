@@ -84,8 +84,15 @@ export function parseClientDocument(url: string, json: unknown) {
   const redirectUris = uris.slice(0, MAX_REDIRECT_URIS).filter((u) => isAllowedRedirectUri(u, applicationType))
   if (redirectUris.length === 0)
     throw new OAuthError('invalid_client', 'The client metadata document lists no usable redirect_uris.')
+  // `token_endpoint_auth_method` is the client's *preference*; `..._methods_supported` is what it
+  // can actually do. ChatGPT prefers private_key_jwt and also lists "none", and this server offers
+  // only "none" (metadata.ts), so a conformant client authenticates with PKCE alone — exactly the
+  // public-client posture. Refusing on the preference alone locks out a client that can comply.
   const method = doc.token_endpoint_auth_method
-  if (method !== undefined && method !== 'none') {
+  const alsoSupported = Array.isArray(doc.token_endpoint_auth_methods_supported)
+    ? doc.token_endpoint_auth_methods_supported
+    : []
+  if (method !== undefined && method !== 'none' && !alsoSupported.includes('none')) {
     throw new OAuthError('invalid_client', 'Only public clients (token_endpoint_auth_method "none") are supported.')
   }
   return { name, clientUri: clean(doc.client_uri, 300), redirectUris, applicationType } as const

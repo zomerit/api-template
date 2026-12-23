@@ -2398,15 +2398,22 @@ paths:
       x-service: mcp
       summary: Start an authorization (RFC 6749 §4.1.1) — redirects to the app's consent page
       security: []
+      # Unrecognized parameters must be ignored, not refused (RFC 6749 §3.1). Clients send OIDC
+      # extras — ui_locales, prompt, login_hint, nonce — and a validator 400 is the one refusal
+      # that can't reach the redirect URI, so the client reports a broken server instead of an error.
+      x-eov-allow-unknown-query-parameters: true
       parameters:
-        - { name: response_type, in: query, schema: { type: string, maxLength: 50 } }
-        - { name: client_id, in: query, schema: { type: string, maxLength: 500 } }
-        - { name: redirect_uri, in: query, schema: { type: string, maxLength: 2000 } }
+        # Every value here is opaque and handler-checked, and clients form-encode them: spaces as
+        # `+` (scope, response_type), URLs with `:` and `/` (client_id, redirect_uri, resource) and
+        # base64 state with `+` and `/`. The validator treats all of those as reserved characters.
+        - { name: response_type, in: query, allowReserved: true, schema: { type: string, maxLength: 50 } }
+        - { name: client_id, in: query, allowReserved: true, schema: { type: string, maxLength: 500 } }
+        - { name: redirect_uri, in: query, allowReserved: true, schema: { type: string, maxLength: 2000 } }
         - { name: code_challenge, in: query, schema: { type: string, maxLength: 200 } }
         - { name: code_challenge_method, in: query, schema: { type: string, maxLength: 20 } }
-        - { name: scope, in: query, schema: { type: string, maxLength: 1000 } }
-        - { name: state, in: query, schema: { type: string, maxLength: 1000 } }
-        - { name: resource, in: query, schema: { type: string, maxLength: 1000 } }
+        - { name: scope, in: query, allowReserved: true, schema: { type: string, maxLength: 1000 } }
+        - { name: state, in: query, allowReserved: true, schema: { type: string, maxLength: 1000 } }
+        - { name: resource, in: query, allowReserved: true, schema: { type: string, maxLength: 1000 } }
       responses:
         '302':
           description: To the consent page, or back to the client with an error.

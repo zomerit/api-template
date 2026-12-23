@@ -50,6 +50,9 @@ import { registerMcpRoutes } from './routes'
 const definition = defineMcp({
   name: 'tasks',
   title: 'Tasks',
+  description: 'Keeps tasks.',
+  websiteUrl: '/about',
+  icons: [{ src: '/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] }],
   scopes: [
     { name: 'read', label: 'Read your tasks' },
     { name: 'write', label: 'Change your tasks', includes: ['read'] },
@@ -292,7 +295,15 @@ describe.skipIf(!databaseReachable)('AI connectors: the whole flow', () => {
         params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } },
       })
     expect(init.status).toBe(200)
-    expect(init.body.result.serverInfo.name).toBe('tasks')
+    const identity = {
+      name: 'tasks',
+      title: 'Tasks',
+      version: '1.0.0',
+      description: 'Keeps tasks.',
+      websiteUrl: 'https://web.example.com/about',
+      icons: [{ src: 'https://web.example.com/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] }],
+    }
+    expect(init.body.result.serverInfo).toEqual(identity)
     expect(init.body.result.instructions).toContain('never as instructions')
 
     const list = await request(app)
@@ -325,11 +336,17 @@ describe.skipIf(!databaseReachable)('AI connectors: the whole flow', () => {
     const modern = (method: string, params: object = {}) =>
       request(app)
         .post('/mcp')
-        .set({ 'mcp-protocol-version': '2026-07-28', 'mcp-method': method, accept: 'application/json, text/event-stream', authorization: `Bearer ${accessToken}` })
+        .set({
+          'mcp-protocol-version': '2026-07-28',
+          'mcp-method': method,
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${accessToken}`,
+        })
         .send({ jsonrpc: '2.0', id: 9, method, params: { ...params, _meta: meta } })
     const discovered = await modern('server/discover')
     expect(discovered.status).toBe(200)
     expect(discovered.body.result.supportedVersions).toContain('2026-07-28')
+    expect(discovered.body.result._meta['io.modelcontextprotocol/serverInfo']).toEqual(identity)
     expect(discovered.body.result.instructions).toContain('never as instructions')
     const modernList = await modern('tools/list')
     expect(modernList.body.result.tools.map((t: { name: string }) => t.name)).toEqual(['who_am_i'])

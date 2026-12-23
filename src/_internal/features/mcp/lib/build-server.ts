@@ -31,6 +31,30 @@ export function absoluteLink(url: string): string {
   }
 }
 
+/**
+ * The server's identity (SEP-973, specification 2025-11-25), sent in `initialize` and, to a
+ * 2026-07-28 client, with every answer: besides the name and version, a client may show the app's
+ * icon, its one-line description and a link to its site. A path in `icons` or `websiteUrl` is made
+ * absolute against the app's address, so the declaration doesn't name a host and follows the Domains
+ * page.
+ */
+export function serverInfoOf(definition: McpDefinition) {
+  // Only a path is resolved: an absolute URL goes out exactly as declared, since `new URL().href`
+  // would otherwise normalise it (`https://otopic.com` gains a trailing slash). A data URI is left
+  // alone for the same reason.
+  const onAppAddress = (url: string): string => (url.startsWith('/') ? absoluteLink(url) : url)
+  return {
+    name: definition.name,
+    title: definition.title,
+    version: definition.version ?? '1.0.0',
+    ...(definition.description ? { description: definition.description } : {}),
+    ...(definition.websiteUrl ? { websiteUrl: onAppAddress(definition.websiteUrl) } : {}),
+    ...(definition.icons?.length
+      ? { icons: definition.icons.map((icon) => ({ ...icon, src: onAppAddress(icon.src) })) }
+      : {}),
+  }
+}
+
 /** A tool's result as MCP's: JSON text (links beside it), and `structuredContent` for a declared output. */
 export function toCallToolResult(result: ToolResult, tool: ToolDefinition): CallToolResult {
   if ('error' in result) return { content: [{ type: 'text', text: result.error }], isError: true }
@@ -45,10 +69,9 @@ export function toCallToolResult(result: ToolResult, tool: ToolDefinition): Call
 }
 
 export function buildMcpServer(definition: McpDefinition, caller: McpCaller): McpServer {
-  const server = new McpServer(
-    { name: definition.name, title: definition.title, version: definition.version ?? '1.0.0' },
-    { instructions: instructionsFor(definition, caller) }
-  )
+  const server = new McpServer(serverInfoOf(definition), {
+    instructions: instructionsFor(definition, caller),
+  })
   const ctx: ToolContext = {
     session: caller.session,
     scopes: caller.scopes,
