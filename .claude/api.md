@@ -419,6 +419,10 @@ export const mcp = defineMcp({
   Mark tools `readOnly`, `destructive` or `idempotent` so clients know what to confirm. Descriptions are
   written for any model: what it does, what to pass, an example.
 - Results are short JSON for the model; give `links` (app paths) so an answer can point back to the record.
+- **What an AI app shows beside the name:** give `defineMcp` a one-line `description`, a `websiteUrl` and `icons`,
+  e.g. `icons: [{ src: '/maskable-icon-512x512.png', mimeType: 'image/png', sizes: ['512x512'] }]` (the app's own
+  icon). A path is made absolute against the app's address, so never write that address yourself. No `data:`
+  icons: they are sent again with every answer.
 - `principal(accountId)` refuses an account the app closed (return `null`) and passes what tools need
   (`{ context: { timeZone } }`). **Call `disconnectAll(accountId)` when the app deletes an account.**
 - The web app mounts the consent page and Connected apps (see the web conventions). The app has no route,
