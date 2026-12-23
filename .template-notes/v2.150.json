@@ -11,10 +11,6 @@
       "text": "Updated axios, closing a high-severity security advisory"
     },
     {
-      "kind": "fix",
-      "text": "Updated axios, closing a high-severity security advisory"
-    },
-    {
       "kind": "feature",
       "text": "AI connectors can now display your app's icon, description, and website"
     },
