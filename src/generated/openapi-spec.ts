@@ -3952,10 +3952,12 @@ export const openapi = {
         'x-service': 'mcp',
         summary: "Start an authorization (RFC 6749 §4.1.1) — redirects to the app's consent page",
         security: [],
+        'x-eov-allow-unknown-query-parameters': true,
         parameters: [
           {
             name: 'response_type',
             in: 'query',
+            allowReserved: true,
             schema: {
               type: 'string',
               maxLength: 50,
@@ -3964,6 +3966,7 @@ export const openapi = {
           {
             name: 'client_id',
             in: 'query',
+            allowReserved: true,
             schema: {
               type: 'string',
               maxLength: 500,
@@ -3972,6 +3975,7 @@ export const openapi = {
           {
             name: 'redirect_uri',
             in: 'query',
+            allowReserved: true,
             schema: {
               type: 'string',
               maxLength: 2000,
@@ -3996,6 +4000,7 @@ export const openapi = {
           {
             name: 'scope',
             in: 'query',
+            allowReserved: true,
             schema: {
               type: 'string',
               maxLength: 1000,
@@ -4004,6 +4009,7 @@ export const openapi = {
           {
             name: 'state',
             in: 'query',
+            allowReserved: true,
             schema: {
               type: 'string',
               maxLength: 1000,
@@ -4012,6 +4018,7 @@ export const openapi = {
           {
             name: 'resource',
             in: 'query',
+            allowReserved: true,
             schema: {
               type: 'string',
               maxLength: 1000,
