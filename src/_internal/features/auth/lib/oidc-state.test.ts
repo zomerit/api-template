@@ -46,12 +46,12 @@ describe('OIDC state', () => {
 })
 
 describe('resolveLoginReturn (RFC 0117 §7)', () => {
-  const home = 'https://web.acme.sapilon.com'
-  const allowed = 'https://web.acme.sapilon.com,https://app.example.com'
+  const home = 'https://web.acme.zomerit.nl'
+  const allowed = 'https://web.acme.zomerit.nl,https://app.example.com'
 
   it('keeps an app’s path on a trusted origin', () => {
-    expect(resolveLoginReturn('https://web.acme.sapilon.com/studio/', home, allowed)).toBe(
-      'https://web.acme.sapilon.com/studio/'
+    expect(resolveLoginReturn('https://web.acme.zomerit.nl/studio/', home, allowed)).toBe(
+      'https://web.acme.zomerit.nl/studio/'
     )
     expect(resolveLoginReturn('https://app.example.com/back-office/', home, allowed)).toBe(
       'https://app.example.com/back-office/'
@@ -67,8 +67,8 @@ describe('resolveLoginReturn (RFC 0117 §7)', () => {
   it.each(['//evil.example.com/', '/a/b/', '/../', '/%2Fevil/', '/studio', '/Studio/', '/studio//', '/a.b/'])(
     'drops the unsafe path %s and keeps the trusted origin',
     (path) => {
-      expect(resolveLoginReturn(`https://web.acme.sapilon.com${path}`, home, allowed)).toBe(
-        'https://web.acme.sapilon.com'
+      expect(resolveLoginReturn(`https://web.acme.zomerit.nl${path}`, home, allowed)).toBe(
+        'https://web.acme.zomerit.nl'
       )
     }
   )
@@ -89,9 +89,7 @@ describe('resolveLoginReturn (RFC 0117 §7)', () => {
   })
 
   it('keeps the old name, which answers the origin alone', () => {
-    expect(resolveLoginOrigin('https://web.acme.sapilon.com/studio/', home, allowed)).toBe(
-      'https://web.acme.sapilon.com'
-    )
+    expect(resolveLoginOrigin('https://web.acme.zomerit.nl/studio/', home, allowed)).toBe('https://web.acme.zomerit.nl')
     expect(resolveLoginOrigin('https://evil.example.com/studio/', home, allowed)).toBe(home)
   })
 })
