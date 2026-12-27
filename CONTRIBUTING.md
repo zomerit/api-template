@@ -71,4 +71,4 @@ security-related, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 ## Licence
 
 By contributing you agree that your contribution is licensed under the
-[MIT License](LICENSE) that covers this repository.
+[Apache License 2.0](LICENSE) that covers this repository.

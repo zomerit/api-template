@@ -73,7 +73,7 @@ privately.
 
 ## License
 
-Source-available under the [Apache License 2.0 with a No-Repackaging Rider](LICENSE).
+Open source under the [Apache License 2.0](LICENSE).
 
 **You own what you build.** Scaffold anything from this template, including
 commercial and closed-source products. You own your project, there is no
@@ -81,10 +81,10 @@ source-disclosure obligation, no limit on how you use or sell it, and no
 attribution required in your app's UI. That grant is perpetual and irrevocable
 for the version you received.
 
-**The one restriction:** you may not redistribute this template itself —
-renamed, rebranded, restructured or ported — as a template, boilerplate,
-starter kit or project generator. See Section 3 of the Additional Terms in
-[LICENSE](LICENSE).
+**You can build on the template itself too.** Fork it, change it, and publish
+or sell your version under a name of your own. The license doesn't cover the
+Zomerit name or logo.
 
-Because of that restriction this is not OSI-approved open source, so please
-don't describe it as "Apache-2.0" without qualification. No warranty.
+Versions v2.148 to v2.150 came with an extra rule against redistributing the
+template as a template. That rule is gone, for those versions too: every
+version published here may be used under the Apache License 2.0. No warranty.
