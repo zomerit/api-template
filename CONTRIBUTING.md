@@ -33,7 +33,7 @@ consequences shape every change:
 - **`_internal/` is replaced wholesale on upgrade.** Downstream projects cannot keep local
   edits there, so that is where shared behaviour belongs.
 - **Everything else is 3-way merged.** A change to a file a project is expected to edit
-  (routes, features, config, `README`) becomes a merge conflict in every project on upgrade.
+  (routes, features, config) becomes a merge conflict in every project on upgrade.
   Keep those changes small and obviously worth the conflict.
 
 So prefer a change that is generic. If something is only true for one project, it belongs

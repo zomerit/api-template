@@ -5,11 +5,19 @@
 #
 # Never replaces or deletes a file the project changed since OLD: text is 3-way merged, and a
 # changed binary, or a changed file the template deletes, stays as it is — printed as `KEPT: <path>`.
+# A file the project deleted stays deleted — printed as `KEPT DELETED: <path>` when the template changed it.
 set -euo pipefail
 
 TARGET="$1"     # workspace folder to upgrade, e.g. ./api
 TEMPLATE="$2"   # local clone of the template repo (read-only)
 NEW="$3"        # new tag or SHA to upgrade to, e.g. v1.1
+
+# Files that stay in the template repo: the ones bootstrap.sh skips (keep the two lists in step) and the
+# release notes. An update leaves them alone, also where an earlier one put them in the project.
+TEMPLATE_ONLY=(
+  bootstrap.sh .templateignore .base-version README.md .gitignore '.template-notes/*' .upstream-sync scripts/smoke.sh
+  LICENSE CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md
+)
 
 BASE_FILE="$TARGET/.base-version"
 [[ -f "$BASE_FILE" ]] || { echo "Missing $BASE_FILE — was this folder bootstrapped from the template?"; exit 1; }
@@ -34,12 +42,21 @@ is_pristine() {
   [[ "$(git hash-object --no-filters "$TARGET/$1")" == "$shipped" ]]
 }
 
+# True when the project's git history has the file, so that a missing one was deleted. Without a history
+# there is no telling, and a missing file counts as deleted too.
+project_had() {
+  local commit
+  commit="$(git -C "$TARGET" log -1 --format=%h -- "$1" 2>/dev/null)" || return 0
+  [[ -n "$commit" ]]
+}
+
 git -C "$TEMPLATE" fetch --tags --quiet || true
 
-git -C "$TEMPLATE" diff --name-status "$OLD" "$NEW" | while IFS=$'\t' read -r status f rest; do
+git -C "$TEMPLATE" diff --name-status "$OLD" "$NEW" -- . "${TEMPLATE_ONLY[@]/#/:(exclude)}" |
+while IFS=$'\t' read -r status f rest; do
   from="$f"
   # renames (Rxx old new): an untouched file just moves; one the project changed moves with
-  # the rename and takes the template's edit as a merge at its new path
+  # the rename and takes the template's edit as a merge at its new path; one it deleted counts as new there
   if [[ "$status" == R* ]]; then
     f="$rest"; status="A"
     if is_ignored "$from"; then :
@@ -50,11 +67,6 @@ git -C "$TEMPLATE" diff --name-status "$OLD" "$NEW" | while IFS=$'\t' read -r st
     fi
   fi
   is_ignored "$f" && continue
-  # Repo-meta files belong to the template repo, not to the projects made from it:
-  # a project has its own licence, and the template's contributor docs do not apply to it.
-  case "$f" in
-    LICENSE|CONTRIBUTING.md|SECURITY.md|CODE_OF_CONDUCT.md) continue ;;
-  esac
 
   # _internal: always take the template's version wholesale (never merged)
   if [[ "$f" == src/_internal/* || "$f" == _internal/* ]]; then
@@ -63,22 +75,27 @@ git -C "$TEMPLATE" diff --name-status "$OLD" "$NEW" | while IFS=$'\t' read -r st
     continue
   fi
 
+  # Not in the project: a new file is copied in, and so is one the project never had, because the template
+  # only began to ship it later. A new file that is already there is the project's own, and left alone.
+  if [[ "$status" != D && ! -e "$TARGET/$f" ]]; then
+    if [[ "$status" != A ]] && project_had "$f"; then echo "KEPT DELETED: $f"; continue; fi
+    mkdir -p "$TARGET/$(dirname "$f")"; git -C "$TEMPLATE" show "$NEW:$f" > "$TARGET/$f"
+    continue
+  fi
+
   case "$status" in
     D) if is_pristine "$f"; then rm -f "$TARGET/$f"
        elif [[ -e "$TARGET/$f" ]]; then echo "KEPT: $f"; fi ;;
-    A) mkdir -p "$TARGET/$(dirname "$f")"
-       [[ -e "$TARGET/$f" ]] || git -C "$TEMPLATE" show "$NEW:$f" > "$TARGET/$f" ;;
     M|T) # binaries show '-' in numstat and can't be merged: the template's copy replaces only its own
        if git -C "$TEMPLATE" diff --numstat "$OLD" "$NEW" -- "$f" | grep -q '^-'; then
-         if [[ ! -e "$TARGET/$f" ]] || is_pristine "$f" "$from"; then git -C "$TEMPLATE" show "$NEW:$f" > "$TARGET/$f"
+         if is_pristine "$f" "$from"; then git -C "$TEMPLATE" show "$NEW:$f" > "$TARGET/$f"
          else echo "KEPT: $f"; fi
          continue
        fi
        base=$(mktemp); theirs=$(mktemp)
        git -C "$TEMPLATE" show "$OLD:$from" > "$base" 2>/dev/null || :
        git -C "$TEMPLATE" show "$NEW:$f" > "$theirs" 2>/dev/null || :
-       if [[ ! -e "$TARGET/$f" ]]; then cp "$theirs" "$TARGET/$f"
-       else git merge-file "$TARGET/$f" "$base" "$theirs" || echo "CONFLICT: $f"; fi
+       git merge-file "$TARGET/$f" "$base" "$theirs" || echo "CONFLICT: $f"
        rm -f "$base" "$theirs" ;;
   esac
 done
