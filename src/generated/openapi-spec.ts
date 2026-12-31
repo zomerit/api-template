@@ -318,7 +318,7 @@ export const openapi = {
         operationId: 'auth/password',
         security: [],
         description:
-          "Signs in with email and password. `signed-in` sets the refresh cookie; `new-password-required` (an invited person's first sign-in) carries the challenge for `/auth/password/new`; `other-challenge` means the pool asks for something this route does not do (MFA).",
+          "Signs in with email and password. `signed-in` sets the refresh cookie; `new-password-required` (an invited person's first sign-in) carries the challenge for `/auth/password/new`; `other-challenge` means the pool asks for something else: for an authenticator app's code (`SOFTWARE_TOKEN_MFA`) it carries the challenge for `/auth/password/code`.",
         requestBody: {
           required: true,
           content: {
@@ -437,6 +437,102 @@ export const openapi = {
             },
           },
           '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '401': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+        },
+        tags: ['Auth'],
+      },
+    },
+    '/api/auth/password/code': {
+      post: {
+        operationId: 'auth/password-code',
+        security: [],
+        description:
+          "Finishes a two-step sign-in with the code the person's authenticator app shows, and signs them in.",
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'challenge', 'code'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    maxLength: 254,
+                  },
+                  challenge: {
+                    type: 'string',
+                    maxLength: 4096,
+                  },
+                  code: {
+                    type: 'string',
+                    maxLength: 16,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/PasswordSignInResult',
+                },
+              },
+            },
+          },
+          '400': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '401': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '403': {
+            description: '',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/AuthFailure',
+                },
+              },
+            },
+          },
+          '429': {
             description: '',
             content: {
               'application/json': {
@@ -3741,9 +3837,19 @@ export const openapi = {
                     type: 'string',
                     maxLength: 254,
                   },
+                  firstName: {
+                    type: 'string',
+                    maxLength: 100,
+                  },
+                  lastName: {
+                    type: 'string',
+                    maxLength: 100,
+                  },
                   name: {
                     type: 'string',
                     maxLength: 200,
+                    description:
+                      'The full name, from a client that asks for one. Read only without firstName and lastName (RFC 0156).',
                   },
                   roleKey: {
                     type: 'string',
@@ -5156,7 +5262,8 @@ export const openapi = {
           },
           challenge: {
             type: 'string',
-            description: 'With `new-password-required` — send it back to `/auth/password/new` (valid ~3 minutes).',
+            description:
+              'Send it back with the answer (valid ~3 minutes): to `/auth/password/new` with `new-password-required`, to `/auth/password/code` with `other-challenge` and `SOFTWARE_TOKEN_MFA`.',
           },
           challengeName: {
             type: 'string',

@@ -132,7 +132,7 @@ export type AuthMethods = {
 
 export type PasswordSignInResult = {
   status: 'signed-in' | 'new-password-required' | 'other-challenge'
-  /** With `new-password-required` — send it back to `/auth/password/new` (valid ~3 minutes). */
+  /** Send it back with the answer (valid ~3 minutes): to `/auth/password/new` with `new-password-required`, to `/auth/password/code` with `other-challenge` and `SOFTWARE_TOKEN_MFA`. */
   challenge?: string
   /** With `other-challenge` — Cognito's name for what the pool asks next. */
   challengeName?: string
@@ -288,6 +288,18 @@ export type PasswordNewRequest = HttpRequest & {
 
 export type PasswordNewDto = PasswordSignInResult
 export type PasswordNewResponse = PasswordNewDto | HttpResponse
+
+export type PasswordCodeRequest = HttpRequest & {
+  params: never
+  body: {
+    email: string
+    challenge: string
+    code: string
+  }
+}
+
+export type PasswordCodeDto = PasswordSignInResult
+export type PasswordCodeResponse = PasswordCodeDto | HttpResponse
 
 export type PasswordForgotRequest = HttpRequest & {
   params: never
@@ -1112,6 +1124,9 @@ export type CreateAccessInvitationRequest = HttpRequest & {
   params: never
   body: {
     email: string
+    firstName?: string
+    lastName?: string
+    /** The full name, from a client that asks for one. Read only without firstName and lastName (RFC 0156). */
     name?: string
     roleKey?: string
   }

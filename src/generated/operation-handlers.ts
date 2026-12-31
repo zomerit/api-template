@@ -15,6 +15,7 @@ import refresh from '../_internal/features/auth/refresh'
 import methods from '../_internal/features/auth/methods'
 import password from '../_internal/features/auth/password'
 import password_new from '../_internal/features/auth/password-new'
+import password_code from '../_internal/features/auth/password-code'
 import password_forgot from '../_internal/features/auth/password-forgot'
 import password_reset from '../_internal/features/auth/password-reset'
 import sign_up from '../_internal/features/auth/sign-up'
@@ -95,6 +96,7 @@ export const handlers = {
   'auth/methods': methods,
   'auth/password': password,
   'auth/password-new': password_new,
+  'auth/password-code': password_code,
   'auth/password-forgot': password_forgot,
   'auth/password-reset': password_reset,
   'auth/sign-up': sign_up,
