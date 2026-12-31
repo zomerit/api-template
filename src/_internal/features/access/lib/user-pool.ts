@@ -1,5 +1,6 @@
 import { logger } from '@/app'
 import { config } from '@/config'
+import { splitFullName } from '@internal/features/auth/lib/person-name'
 
 // RFC 0124 §9 / RFC 0121 §8 — the app's own Cognito pool, for invitations and suspend. The runtime
 // role may touch this pool only. Where there is none (the Build Server, a local checkout) every call
@@ -22,8 +23,18 @@ async function client() {
 }
 
 export type UserPool = {
-  /** Creates the pool user and sends the invitation email (Cognito's), or sends it again. */
-  invite(args: { email: string; name?: string | null; resend?: boolean }): Promise<void>
+  /**
+   * Creates the pool user and sends the invitation email (Cognito's), or sends it again. `name` is the full
+   * name, which older pools require; newer ones require the parts, so a lone full name is split (RFC 0156).
+   * A name that isn't known is left out, and the sign-in page asks for it.
+   */
+  invite(args: {
+    email: string
+    name?: string | null
+    firstName?: string
+    lastName?: string
+    resend?: boolean
+  }): Promise<void>
   /** Removes a user who never signed in (a revoked invitation). Unknown user is not an error. */
   remove(email: string): Promise<void>
   disable(email: string): Promise<void>
@@ -47,7 +58,9 @@ async function call(action: string, email: string, run: (id: string) => Promise<
 }
 
 export const userPool: UserPool = {
-  async invite({ email, name, resend }) {
+  async invite({ email, name, firstName, lastName, resend }) {
+    // Never when sending again: that overwrites what the pool has, and it may have the parts as typed.
+    const parts = firstName || lastName || resend ? { firstName, lastName } : splitFullName(name)
     await call('invite', email, async (UserPoolId) => {
       const sdk = await import('@aws-sdk/client-cognito-identity-provider')
       const cognito = await client()
@@ -60,6 +73,8 @@ export const userPool: UserPool = {
               { Name: 'email', Value: email },
               { Name: 'email_verified', Value: 'true' },
               ...(name ? [{ Name: 'name', Value: name }] : []),
+              ...(parts.firstName ? [{ Name: 'given_name', Value: parts.firstName }] : []),
+              ...(parts.lastName ? [{ Name: 'family_name', Value: parts.lastName }] : []),
             ],
             DesiredDeliveryMediums: ['EMAIL'],
             ...(resend && { MessageAction: 'RESEND' as const }),

@@ -9,6 +9,8 @@ export interface Claim {
   /** The standard name claims (OpenID Connect Core §5.1); `first_name` / `last_name` win when both are there. */
   given_name?: string
   family_name?: string
+  /** The full name. All a pool that asks for one name has (RFC 0156), so it counts only without the parts above. */
+  name?: string
   /** Cognito's id/access mark. */
   token_use?: string
   /** Keycloak's id/access mark (`ID` / `Bearer`). */

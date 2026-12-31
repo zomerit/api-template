@@ -27,10 +27,14 @@ for (const [net, prefix] of [
   ['::', 128], // unspecified
   ['::1', 128], // loopback
   ['64:ff9b::', 96], // NAT64 (maps IPv4, private ones included)
+  ['64:ff9b:1::', 48], // NAT64 inside one network (maps IPv4 too)
   ['100::', 64], // discard
+  ['2001::', 23], // IETF protocol assignments, Teredo (carries IPv4) among them
   ['2001:db8::', 32], // documentation
+  ['2002::', 16], // 6to4 (carries IPv4)
   ['fc00::', 7], // unique local
   ['fe80::', 10], // link-local
+  ['fec0::', 10], // site-local, no longer used
   ['ff00::', 8], // multicast
 ] as const) {
   blocked.addSubnet(net, prefix, 'ipv6')

@@ -331,6 +331,26 @@ describe.skipIf(!databaseReachable)('people, invitations and suspend', () => {
       expect(body.people.filter((p: any) => p.email.toLowerCase() === 'finance@x.test')).toHaveLength(1)
       expect(body.counts.invited).toBe(0)
     })
+    // RFC 0156 — the two names go to the sign-in service apart; the list has always shown one.
+    it('takes a first and a last name, and one full name from an older client', async () => {
+      const both = await call(createAccessInvitation, 'studio', {
+        body: { email: 'jw@x.test', firstName: ' Jan Willem ', lastName: 'de Vries', name: 'ignored' },
+      })
+      expect(both.body.name).toBe('Jan Willem de Vries')
+      expect(holder.pool.invite).toHaveBeenLastCalledWith({
+        email: 'jw@x.test',
+        name: 'Jan Willem de Vries',
+        firstName: 'Jan Willem',
+        lastName: 'de Vries',
+      })
+
+      const one = await call(createAccessInvitation, 'studio', { body: { email: 'ada@x.test', lastName: 'Lovelace' } })
+      expect(one.body.name).toBe('Lovelace')
+      const full = await call(createAccessInvitation, 'studio', { body: { email: 'sara@x.test', name: ' Sara Lind ' } })
+      expect(full.body.name).toBe('Sara Lind')
+      const none = await call(createAccessInvitation, 'studio', { body: { email: 'who@x.test', firstName: '  ' } })
+      expect(none.body.name).toBeNull()
+    })
     it('refuses an address that has an account or an open invitation, and one that is not an email', async () => {
       expect((await call(createAccessInvitation, 'studio', { body: { email: 'SAM@x.test' } })).status).toBe(409)
       expect((await call(createAccessInvitation, 'studio', { body: { email: 'not an email' } })).status).toBe(400)

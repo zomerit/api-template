@@ -1,7 +1,7 @@
 import { config } from '@/config'
 import { HttpResponse, HttpStatus, HttpRequest } from '@/generated'
 import { AccountSuspendedError } from '@internal/features/access/errors'
-import { AuthRouteError, explainCognitoError, type CognitoOutcome } from './cognito-password'
+import { AuthRouteError, explainCognitoError, TWO_STEP_CHALLENGE, type CognitoOutcome } from './cognito-password'
 import { keepRefreshCookie } from './refresh-cookie'
 
 /**
@@ -154,6 +154,12 @@ export async function answerOutcome(
 ): Promise<HttpResponse> {
   if (outcome.kind === 'new-password') {
     return new HttpResponse(HttpStatus.OK, { body: { status: 'new-password-required', challenge: outcome.session } })
+  }
+  if (outcome.kind === 'code') {
+    // Still `other-challenge`: an app built before it had a code screen offers its other way in.
+    return new HttpResponse(HttpStatus.OK, {
+      body: { status: 'other-challenge', challengeName: TWO_STEP_CHALLENGE, challenge: outcome.session },
+    })
   }
   if (outcome.kind === 'challenge') {
     return new HttpResponse(HttpStatus.OK, { body: { status: 'other-challenge', challengeName: outcome.name } })

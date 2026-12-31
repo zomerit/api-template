@@ -1,5 +1,6 @@
 import { db, logger } from '@/app'
 import { CreateAccessInvitationRequest, CreateAccessInvitationResponse, HttpResponse, HttpStatus } from '@/generated'
+import { fullName } from '@internal/features/auth/lib/person-name'
 import { eq, sql } from 'drizzle-orm'
 import { conflict, gate } from './lib/admin'
 import { actorLabel, actorOf, audit } from './lib/audit'
@@ -17,7 +18,8 @@ export default async (req: CreateAccessInvitationRequest): Promise<CreateAccessI
   if (denied) return denied
 
   const email = req.body.email.trim()
-  const name = req.body.name?.trim() || null
+  const names = { firstName: req.body.firstName?.trim(), lastName: req.body.lastName?.trim() }
+  const name = fullName(names) || req.body.name?.trim() || null
   const roleKey = req.body.roleKey?.trim() || null
   if (!isEmail(email)) return new HttpResponse(HttpStatus.BAD_REQUEST, 'That does not look like an email address.')
   if (roleKey) {
@@ -51,7 +53,7 @@ export default async (req: CreateAccessInvitationRequest): Promise<CreateAccessI
   })
 
   try {
-    await userPool.invite({ email, name })
+    await userPool.invite({ email, name, ...names })
   } catch (error) {
     // The email never left: take the invitation back so the address can be tried again.
     logger.warn(`access: invitation email failed for a user at ${email.split('@')[1]}: ${(error as Error)?.message}`)

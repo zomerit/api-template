@@ -1,5 +1,6 @@
 import { config } from '@/config'
 import { createHmac } from 'node:crypto'
+import { fullName, NO_NAME, placeholderName } from './person-name'
 
 /**
  * Email-and-password sign-in against the app's Cognito pool, for the iOS app's native sign-in
@@ -14,6 +15,7 @@ import { createHmac } from 'node:crypto'
 export type CognitoOutcome =
   | { kind: 'tokens'; idToken: string; refreshToken: string; username: string }
   | { kind: 'new-password'; session: string }
+  | { kind: 'code'; session: string }
   | { kind: 'challenge'; name: string }
 
 export type AuthRouteErrorCode =
@@ -23,6 +25,7 @@ export type AuthRouteErrorCode =
   | 'invalid-password'
   | 'invalid-code'
   | 'expired-code'
+  | 'challenge-expired'
   | 'sign-up-closed'
   | 'invalid-request'
   | 'unavailable'
@@ -37,6 +40,9 @@ export class AuthRouteError extends Error {
     this.name = 'AuthRouteError'
   }
 }
+
+/** Cognito's name for a code from the person's authenticator app. */
+export const TWO_STEP_CHALLENGE = 'SOFTWARE_TOKEN_MFA'
 
 type CognitoCommand = { input: Record<string, unknown> }
 type Send = (command: string, input: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -103,7 +109,54 @@ function usernameOf(idToken: string): string {
   }
 }
 
-function outcomeOf(response: Record<string, unknown>): CognitoOutcome {
+/** The names a pool can require: one `name` on the older ones, a first and a last on the newer (RFC 0156 §5). */
+const NAME_ATTRIBUTES = ['name', 'given_name', 'family_name'] as const
+type NameAttribute = (typeof NAME_ATTRIBUTES)[number]
+
+/** Ends the list of missing names in a packed challenge. Never in base64url, so never part of a username. */
+const MISSING_MARK = '~'
+
+/**
+ * A challenge as the shell carries it back: Cognito's session, and the username Cognito wants the
+ * answer for. People sign in with their email, but a challenge is answered with the pool's own
+ * username, never an alias, and `SECRET_HASH` is over that same one. It also remembers which names the
+ * pool still wants, as in `given_name+family_name~<username>.<session>`: Cognito says so only here.
+ */
+function packChallenge(response: Record<string, unknown>, email: string): string {
+  const params = (response.ChallengeParameters ?? {}) as {
+    USERNAME?: string
+    USER_ID_FOR_SRP?: string
+    /** A JSON list, `["userAttributes.name"]`: what the pool requires and the person doesn't have. */
+    requiredAttributes?: string
+  }
+  const username = params.USERNAME || params.USER_ID_FOR_SRP || email
+  const missing = NAME_ATTRIBUTES.filter((name) => params.requiredAttributes?.includes(`"userAttributes.${name}"`))
+  const mark = missing.length > 0 ? missing.join('+') + MISSING_MARK : ''
+  return `${mark}${Buffer.from(username, 'utf8').toString('base64url')}.${String(response.Session)}`
+}
+
+/** The parts of a packed challenge. One without a username is answered with the email. */
+function unpackChallenge(
+  challenge: string,
+  email: string
+): { username: string; session: string; missingNames: NameAttribute[] } {
+  const mark = challenge.split('.', 1)[0].indexOf(MISSING_MARK)
+  const listed = challenge.slice(0, Math.max(mark, 0)).split('+')
+  const missingNames = NAME_ATTRIBUTES.filter((name) => listed.includes(name))
+  const packed = challenge.slice(mark + 1)
+  const at = packed.indexOf('.')
+  const username = at > 0 ? Buffer.from(packed.slice(0, at), 'base64url').toString('utf8') : ''
+  return username
+    ? { username, session: packed.slice(at + 1), missingNames }
+    : { username: email, session: packed, missingNames }
+}
+
+/** The account a challenge signs in, whatever email is sent with it. */
+export function challengeAccount(challenge: string, email: string): string {
+  return unpackChallenge(challenge, normalizeEmail(email)).username
+}
+
+function outcomeOf(response: Record<string, unknown>, email: string): CognitoOutcome {
   const result = response.AuthenticationResult as { IdToken?: string; RefreshToken?: string } | undefined
   if (result?.IdToken && result.RefreshToken) {
     return {
@@ -114,8 +167,9 @@ function outcomeOf(response: Record<string, unknown>): CognitoOutcome {
     }
   }
   const challenge = String(response.ChallengeName ?? '')
-  if (challenge === 'NEW_PASSWORD_REQUIRED' && typeof response.Session === 'string') {
-    return { kind: 'new-password', session: response.Session }
+  if (typeof response.Session === 'string') {
+    if (challenge === 'NEW_PASSWORD_REQUIRED') return { kind: 'new-password', session: packChallenge(response, email) }
+    if (challenge === TWO_STEP_CHALLENGE) return { kind: 'code', session: packChallenge(response, email) }
   }
   if (challenge) return { kind: 'challenge', name: challenge }
   throw new AuthRouteError('unavailable', 503, 'Sign-in could not be completed. Please try again.')
@@ -175,11 +229,34 @@ export function explainCognitoError(error: unknown): AuthRouteError {
   }
 }
 
-async function guarded<T>(run: () => Promise<T>): Promise<T> {
+/**
+ * The same refusals while answering a challenge, where some mean something else: "not authorized" is
+ * a session that ran out (Cognito keeps it for 3 minutes) or was already used, not a wrong password.
+ */
+function explainChallengeError(error: unknown): AuthRouteError {
+  const known = explainCognitoError(error)
+  return known.code === 'invalid-credentials'
+    ? new AuthRouteError('challenge-expired', 401, 'That took too long. Please sign in again.')
+    : known
+}
+
+/** And for the two-step code, which comes from an app and not from an email. */
+function explainTwoStepError(error: unknown): AuthRouteError {
+  const known = explainChallengeError(error)
+  if (known.code === 'invalid-code') {
+    return new AuthRouteError('invalid-code', 400, 'That code is not right. Enter the one your app shows now.')
+  }
+  if (known.code === 'expired-code') {
+    return new AuthRouteError('expired-code', 400, 'That code was already used. Wait for the next one.')
+  }
+  return known
+}
+
+async function guarded<T>(run: () => Promise<T>, explain = explainCognitoError): Promise<T> {
   try {
     return await run()
   } catch (error) {
-    throw explainCognitoError(error)
+    throw explain(error)
   }
 }
 
@@ -192,27 +269,58 @@ export function passwordSignIn(email: string, password: string, ctx: { ip?: stri
       AuthParameters: { USERNAME: username, PASSWORD: password, SECRET_HASH: hashFor(username) },
       ...contextData(ctx.ip),
     })
-    return outcomeOf(response)
+    return outcomeOf(response, username)
   })
 }
 
+async function answerChallenge(
+  name: string,
+  email: string,
+  challenge: string,
+  answer: Record<string, string>,
+  ctx: { ip?: string }
+): Promise<CognitoOutcome> {
+  const { username, session } = unpackChallenge(challenge, normalizeEmail(email))
+  const response = await send('RespondToAuthChallenge', {
+    ChallengeName: name,
+    ClientId: oidc().clientId,
+    Session: session,
+    ChallengeResponses: { USERNAME: username, ...answer, SECRET_HASH: hashFor(username) },
+    ...contextData(ctx.ip),
+  })
+  return outcomeOf(response, username)
+}
+
+/**
+ * The password an invited person chooses. Our pools require a name, and refuse the password of someone who
+ * was invited without one (RFC 0156). The web's sign-in page asks for it there; this screen doesn't, so they
+ * get a stand-in and can add their name in the app. Only for a name that is missing: Cognito would let it
+ * replace one they were invited with.
+ */
 export function answerNewPassword(
   email: string,
   challenge: string,
   newPassword: string,
   ctx: { ip?: string } = {}
 ): Promise<CognitoOutcome> {
-  return guarded(async () => {
-    const username = normalizeEmail(email)
-    const response = await send('RespondToAuthChallenge', {
-      ChallengeName: 'NEW_PASSWORD_REQUIRED',
-      ClientId: oidc().clientId,
-      Session: challenge,
-      ChallengeResponses: { USERNAME: username, NEW_PASSWORD: newPassword, SECRET_HASH: hashFor(username) },
-      ...contextData(ctx.ip),
-    })
-    return outcomeOf(response)
-  })
+  const answer: Record<string, string> = { NEW_PASSWORD: newPassword }
+  for (const name of unpackChallenge(challenge, email).missingNames) {
+    answer[`userAttributes.${name}`] = name === 'name' ? placeholderName(normalizeEmail(email)) : NO_NAME
+  }
+  return guarded(() => answerChallenge('NEW_PASSWORD_REQUIRED', email, challenge, answer, ctx), explainChallengeError)
+}
+
+/** The second step of a sign-in: the code the person's authenticator app shows now. */
+export function answerTwoStepCode(
+  email: string,
+  challenge: string,
+  code: string,
+  ctx: { ip?: string } = {}
+): Promise<CognitoOutcome> {
+  return guarded(
+    () => answerChallenge(TWO_STEP_CHALLENGE, email, challenge, { [`${TWO_STEP_CHALLENGE}_CODE`]: code }, ctx),
+    explainTwoStepError
+  )
 }
 
 /** Sends a reset code. Never says whether the email exists — an unknown one is a quiet success. */
@@ -250,8 +358,11 @@ export async function signUp(input: SignUpInput): Promise<{ destination: string 
   try {
     const attributes = [
       { Name: 'email', Value: username },
-      ...(input.firstName ? [{ Name: 'given_name', Value: input.firstName.trim() }] : []),
-      ...(input.lastName ? [{ Name: 'family_name', Value: input.lastName.trim() }] : []),
+      // An older pool requires the full name, a newer one both parts, and each refuses a sign-up without
+      // (RFC 0156). The api can't tell which this is, and either takes all three.
+      { Name: 'name', Value: fullName(input) || placeholderName(username) },
+      { Name: 'given_name', Value: input.firstName?.trim() || NO_NAME },
+      { Name: 'family_name', Value: input.lastName?.trim() || NO_NAME },
     ]
     const response = await send('SignUp', {
       ClientId: oidc().clientId,

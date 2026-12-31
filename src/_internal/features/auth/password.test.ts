@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HttpResponse, PasswordRequest, SignUpRequest } from '@/generated'
+import { HttpResponse, PasswordCodeRequest, PasswordRequest, SignUpRequest } from '@/generated'
 import { setCognitoSendForTests } from './lib/cognito-password'
 import { resetEmailLimit } from './lib/native-sign-in'
 import password from './password'
+import passwordCode from './password-code'
 import signUp from './sign-up'
 import methods from './methods'
 
@@ -82,6 +83,72 @@ describe('POST /auth/password', () => {
       headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
       body: { email: 'jane@acme.com', password: 'pw' },
     } as unknown as PasswordRequest)) as HttpResponse
+    expect(res.status).toBe(403)
+  })
+})
+
+describe('POST /auth/password/code', () => {
+  let answer: (command: string) => Promise<Record<string, unknown>>
+  const signedIn = { AuthenticationResult: { IdToken: 'h.e30.s', RefreshToken: 'rt' } }
+  const enter = (code: string, challenge = 'dXVpZC0x.sess') =>
+    passwordCode(post<PasswordCodeRequest>({ email: 'jane@acme.com', challenge, code })) as Promise<HttpResponse>
+
+  beforeEach(() => {
+    resetEmailLimit()
+    state.sessions = []
+    answer = async (command) =>
+      command === 'InitiateAuth' ? { ChallengeName: 'SOFTWARE_TOKEN_MFA', Session: 'sess' } : signedIn
+    setCognitoSendForTests(async (command) => answer(command))
+  })
+  afterEach(() => setCognitoSendForTests(undefined))
+
+  it('signs in an account with two-step sign-in: password, then the code', async () => {
+    const first = (await password(
+      post<PasswordRequest>({ email: 'jane@acme.com', password: 'pw' })
+    )) as HttpResponse
+    // The status an app without a code screen already knows, plus what one with it needs.
+    expect(first.body).toEqual({
+      status: 'other-challenge',
+      challengeName: 'SOFTWARE_TOKEN_MFA',
+      challenge: expect.any(String),
+    })
+    expect(first.headers?.['Set-Cookie']).toBeUndefined()
+    expect(state.sessions).toEqual([])
+
+    const second = await enter('123 456', (first.body as { challenge: string }).challenge)
+    expect(second.status).toBe(200)
+    expect(second.body).toEqual({ status: 'signed-in' })
+    expect(second.headers?.['Set-Cookie']).toContain('session_refresh=')
+    expect(state.sessions).toEqual(['h.e30.s'])
+  })
+
+  it('400s anything but six digits before calling Cognito', async () => {
+    const calls = vi.fn(async () => signedIn)
+    answer = calls
+    for (const code of ['', '12345', '1234567', 'abcdef']) expect((await enter(code)).status).toBe(400)
+    expect((await enter('123456', '')).status).toBe(400)
+    expect(calls).not.toHaveBeenCalled()
+  })
+
+  it('429s the sixth code for one account, whatever email comes with it', async () => {
+    answer = async () => {
+      throw Object.assign(new Error(''), { name: 'CodeMismatchException' })
+    }
+    const guess = (email: string) =>
+      passwordCode(
+        post<PasswordCodeRequest>({ email, challenge: 'dXVpZC0x.sess', code: '000000' })
+      ) as Promise<HttpResponse>
+    for (let i = 0; i < 5; i++) {
+      expect(await guess(`jane${i}@acme.com`)).toMatchObject({ status: 400, body: { code: 'invalid-code' } })
+    }
+    expect((await guess('someone@acme.com')).status).toBe(429)
+  })
+
+  it('refuses a post from another site', async () => {
+    const res = (await passwordCode({
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+      body: { email: 'jane@acme.com', challenge: 'dXVpZC0x.sess', code: '123456' },
+    } as unknown as PasswordCodeRequest)) as HttpResponse
     expect(res.status).toBe(403)
   })
 })

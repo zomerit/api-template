@@ -5,6 +5,7 @@ import { accounts } from '@/db'
 import { HttpResponse, HttpStatus, TestAccountsResponse } from '@/generated'
 import { devAccessInfo } from '@internal/features/access'
 import { desc, isNotNull } from 'drizzle-orm'
+import { splitFullName } from './lib/person-name'
 
 /** How many accounts the dev sign-in page lists — the newest; older ones are signed in by email. */
 export const DEV_ACCOUNTS_LIMIT = 50
@@ -41,14 +42,17 @@ export default async (): Promise<TestAccountsResponse> => {
       // RFC 0124 — an open invitation can be tried here before anyone has signed in with it.
       ...invited
         .filter((row) => !rows.some((account) => account.email?.toLowerCase() === row.email.toLowerCase()))
-        .map((row) => ({
-          id: row.id,
-          email: row.email,
-          firstName: row.name,
-          lastName: null,
-          roles: row.roleName ? [row.roleName] : [],
-          status: 'invited' as const,
-        })),
+        .map((row) => {
+          const { firstName = null, lastName = null } = splitFullName(row.name)
+          return {
+            id: row.id,
+            email: row.email,
+            firstName,
+            lastName,
+            roles: row.roleName ? [row.roleName] : [],
+            status: 'invited' as const,
+          }
+        }),
     ],
     roleChoices,
   }

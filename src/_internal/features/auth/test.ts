@@ -11,7 +11,8 @@ export default async (req: TestRequest): Promise<TestResponse> => {
     return new HttpResponse(HttpStatus.UNAUTHORIZED, 'Unauthorized')
   }
 
-  // The names only name a new account (the dev sign-in page's "New test user"); an existing one keeps its own.
+  // The names only name a new account (the dev sign-in page's "New test user", or an invited person); an
+  // existing one keeps its own.
   const account = await getOrCreateAccount(req.body.email, req.body.firstName, req.body.lastName)
 
   // "New test user as <role>" (RFC 0112 §11). The first account of an app is the admin whatever it asks

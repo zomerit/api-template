@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   access: { roleChoices: [], rolesByAccount: {} } as {
     roleChoices: { key: string; name: string }[]
     rolesByAccount: Record<string, string[]>
+    invited?: { id: string; email: string; name: string | null; roleName: string | null }[]
   },
 }))
 
@@ -62,6 +63,25 @@ describe('GET /auth/test/accounts', () => {
 
     expect(res.accounts[0].roles).toEqual(['Finance', 'User'])
     expect(res.roleChoices).toEqual([{ key: 'finance', name: 'Finance' }])
+  })
+
+  it('lists an open invitation with its first and last name, for the account its sign-in makes (RFC 0156)', async () => {
+    state.access.invited = [
+      { id: 'i1', email: 'jan@example.test', name: 'Jan de Vries', roleName: 'Finance' },
+      { id: 'i2', email: 'who@example.test', name: null, roleName: null },
+    ]
+    const { accounts } = (await testAccounts()) as { accounts: unknown[] }
+    expect(accounts).toEqual([
+      {
+        id: 'i1',
+        email: 'jan@example.test',
+        firstName: 'Jan',
+        lastName: 'de Vries',
+        roles: ['Finance'],
+        status: 'invited',
+      },
+      { id: 'i2', email: 'who@example.test', firstName: null, lastName: null, roles: [], status: 'invited' },
+    ])
   })
 
   it('refuses outside dev without touching the database', async () => {
