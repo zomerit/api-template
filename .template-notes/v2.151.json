@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "v2.151",
+  "released": "2026-12-31",
+  "impact": "visible",
+  "title": "v2.151",
+  "summary": "",
+  "highlights": [
+    {
+      "kind": "fix",
+      "text": "The name someone gives when signing up now shows in your app."
+    },
+    {
+      "kind": "fix",
+      "text": "Connecting AI apps is safer: addresses on a private network are always refused."
+    },
+    {
+      "kind": "fix",
+      "text": "Updated four packages with known security problems, two of them high-severity."
+    }
+  ],
+  "breaking": []
+}
