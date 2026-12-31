@@ -3,8 +3,8 @@
   "version": "v2.151",
   "released": "2026-12-31",
   "impact": "visible",
-  "title": "v2.151",
-  "summary": "",
+  "title": "Names from sign-up, and security updates",
+  "summary": "The name someone gives when signing up now shows in your app. Connecting AI apps is safer, and four packages with known security problems were updated.",
   "highlights": [
     {
       "kind": "fix",
