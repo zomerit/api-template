@@ -4,7 +4,7 @@ import { ConfigBase, initBaseConfig } from '@internal/config'
 export type Config = ConfigBase & {
   /**
    * The AI service (RFC 0049) — runtime AI capability for this app, provisioned and billed by
-   * Sapilon. `isConfigured` is false in an environment where the AI service hasn't been
+   * Zomerit. `isConfigured` is false in an environment where the AI service hasn't been
    * enabled (or this environment wasn't included) — `ai.generate()` throws a clear error at
    * call time rather than failing to boot.
    */

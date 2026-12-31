@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # A database the caller names wins over .env. A server that keeps this project's database
-# somewhere .env does not point (Sapilon's hosted test runs) hands it over this way, with the TLS
+# somewhere .env does not point (Zomerit's hosted test runs) hands it over this way, with the TLS
 # setting that server needs in the URL's query.
 GIVEN_DATABASE_URL="${DATABASE_URL:-}"
 # A ready-made test database wins the same way. A server whose project role may not create
@@ -26,7 +26,7 @@ if [ -n "$GIVEN_DATABASE_URL" ]; then
   DATABASE_URL="$GIVEN_DATABASE_URL"
 fi
 : "${DATABASE_URL:?DATABASE_URL is required}"
-# Exported for scripts/check-rls: whether this run's login was handed over by a server (Sapilon's to
+# Exported for scripts/check-rls: whether this run's login was handed over by a server (Zomerit's to
 # fix when it bypasses row-level security) or comes from this checkout's own .env (the person's).
 if [ -n "$GIVEN_DATABASE_URL" ]; then export TEST_DATABASE_GIVEN=1; fi
 

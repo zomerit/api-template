@@ -4,7 +4,7 @@
   "released": "2026-10-12",
   "impact": "visible",
   "title": "Built-in AI model support",
-  "summary": "Apps can now call Claude and OpenAI models through Sapilon's managed AI service, with automatic budget controls and graceful handling when AI is unavailable.",
+  "summary": "Apps can now call Claude and OpenAI models through Zomerit's managed AI service, with automatic budget controls and graceful handling when AI is unavailable.",
   "highlights": [
     {
       "kind": "feature",
